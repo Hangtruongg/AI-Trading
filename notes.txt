@@ -1,0 +1,22 @@
+# Setup venv
+Python3.12 -m venv .venv
+./.venv/Scripts/Activate.ps1
+
+# Problem definition
+- Example for future markets: S&P 500 E-mini, Bitcoin futures, crude oil,...
+- For technical input features: moving averages(MA, EMA), RSI, MACD, Bollinger Bands, Price returns, volatility measures, Order book features
+- For input time features: timestamp, hour of day, day of week
+
+# Data Acquisition
+- Example for future markets: Binance Futures, CME via Polygon.io, Yahoo Finance Futures
+- API could be used: Binance Futures API (free, for crypto futures like BTCUSDT PERP), Yahoo Finance (viA yfinace library, works for S&P500 E-mini), Polygon.io and Alpha Vantage needs API key
+- If we use yfinace library:
+    + then we will not use Alpaca for historical futures, since Yahoo Finance is our data source
+
+- Problem: 
+    + Yahoo does not allow downloadin more than ~7-10 days of 1-minute data per request
+    + need to use real market data API:
+        + Alpaca Market Data (free + paper trading): provide multi-year bars for US stock & crypto but not futures
+        + polygon.io: paid
+
+- Try to fetch 1d data
