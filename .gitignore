@@ -1,3 +1,5 @@
+*env
+config.yml
 *env*
-data
+large_data
 keys.yaml

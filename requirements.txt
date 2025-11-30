@@ -8,3 +8,7 @@ alpaca-py # for live trading later
 matplotlib
 mplfinance
 tqdm # progress bar
+seaborn
+python-binance
+alpha-vantage
+ta
