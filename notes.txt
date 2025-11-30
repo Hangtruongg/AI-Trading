@@ -2,21 +2,28 @@
 Python3.12 -m venv .venv
 ./.venv/Scripts/Activate.ps1
 
-# Problem definition
-- Example for future markets: S&P 500 E-mini, Bitcoin futures, crude oil,...
-- For technical input features: moving averages(MA, EMA), RSI, MACD, Bollinger Bands, Price returns, volatility measures, Order book features
-- For input time features: timestamp, hour of day, day of week
+# Install essential packages
+pip install -r .\requirements.txt : install packages listed in requirements file
 
 # Data Acquisition
-- Example for future markets: Binance Futures, CME via Polygon.io, Yahoo Finance Futures
-- API could be used: Binance Futures API (free, for crypto futures like BTCUSDT PERP), Yahoo Finance (viA yfinace library, works for S&P500 E-mini), Polygon.io and Alpha Vantage needs API key
-- If we use yfinace library:
-    + then we will not use Alpaca for historical futures, since Yahoo Finance is our data source
+- create keys.yaml under Folder 'conf': save APCA_API_KEY and SECRET_KEY there 
+(can create our own api key in Alpaca website)
+    + some function we don't need this authentication but with authentication can help increase the rate limit
+- need to change params to fetch the data we want
 
-- Problem: 
-    + Yahoo does not allow downloadin more than ~7-10 days of 1-minute data per request
-    + need to use real market data API:
-        + Alpaca Market Data (free + paper trading): provide multi-year bars for US stock & crypto but not futures
-        + polygon.io: paid
+# Data Understanding
+- Strongest Positive Correlation
+    + represented by the highest numerical value closest to +1 and shown by the most intense color
+    + assets with strong positive correlation (0.85 to 0.95) are highly interdependent. If we buy one, we effectively get exposure to the other
+    + exp: BTC and ETH often driven by the same market sentiment
 
-- Try to fetch 1d data
+- Strongest Negative Correlation
+    + represented by the lowest numerical value closest to -1 and is shown by the most intense color in the negative side of the color scale
+    + assets with strong negative correlation (-0.50  to -1.00) move in opposition
+    + this is extremely valuable for portfolio diversification and rish management. If one asset loses value, the other is likely to gain value 
+
+- Weakest Correlation 
+    + is the value closet to 0 and is shown by the most neutral color
+    + these assets have the least linear relationship
+    + a weak correlation (0.05 or -0.08) meaning one won't drag the other down in a market crash
+    
