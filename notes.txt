@@ -95,3 +95,6 @@ Train (first 700 rows): model sees historical data to learn patterns
 Validation (next 150 rows): model checks if it generalizes to slightly newer unseen data
 
 Test (last 150 rows): simulate real future predictions, evaluate performance
+
+** NOTES:
+- need to consider the bare market and bull market 
