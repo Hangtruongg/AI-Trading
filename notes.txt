@@ -27,3 +27,52 @@ pip install -r .\requirements.txt : install packages listed in requirements file
     + these assets have the least linear relationship
     + a weak correlation (0.05 or -0.08) meaning one won't drag the other down in a market crash
     
+# Features
+- Trend indicators: EMA(9), EMA(21), EMA(50), EMA(200), MACD(12,26,9), ADX(14)
+- Momentum indicators: RSI(14), StorchRSI, CCI(20), Momentum(10)
+- Volatility indicators: ATR(14), Bollinger Bands(20,2), True Range
+- Volume indicators: On-Balance Volume (OBV), Volume moving average
+- Market structure signals: % Change (return), High-Low range, Candle body ratio 
+- Returns: Return1, Return5 (1-bar and 5-bar percent change)
+- BTC-pair relative streng: exp. ETH/USDT and ETH/BTC
+    relative_strength = (ETH/BTC price normalized)
+
+** Timeframe meaning:
+15m -> short-term momentum 
+1h -> market structure 
+4h -> swing trend 
+1d -> macro direction 
+
+** Pipeline
+1. Target coins & available pairs
+
+- Target coins: ETH, USDT, BTC, LTC, SOL, XRP, TRX
+- Available pairs: all pairs except
+    + XRP/BTC and TRX/BTC (for BTC pairs)
+    + TRX/USDT (for USDT pairs)
+
+--> focus on pairs with enough data
+
+2. Base timeframes
+15m, 1h, 4h, 1d
+
+3. Feature list per pair and timeframe
+For each pair + timeframe we calculate:
+- Trend, Momentum, Volatility, Volume, Returns, Candle structure, relative strenght to BTC for altcoins like ETH/BTC (optional)
+
+4. Data structure / alignment
+- Each row = 1 timestamp for target coin (e.g BTC/USDT 15m)
+- Columns = all features for all relevant pairs + all timeframes. E.g:
+    ETHBTC_EMA_15m, SOLBTC_RSI14_1h,...
+- Merge all features so that each row is fully aligned on the base timeframe timestamp (eg 15m)
+- Missing data (from pairs or indicators) -> forward fill or drop depending on strategy
+
+5. Target variable (need to decide)
+- next_return_1bar (short-tearm)
+- next_return_5bar (slightly longer-term)
+- next_direction (up/down, classification)
+
+6. Next step after featuring
+- Split train/test and feed into ML model
+
+
