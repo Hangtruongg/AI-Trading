@@ -75,4 +75,23 @@ For each pair + timeframe we calculate:
 6. Next step after featuring
 - Split train/test and feed into ML model
 
+# Split dataset
 
+- We split the data based on timestamp, so:
+    Dataset timestamps: 2025-01-01 00:00 → 2025-12-05 23:45 (15-min intervals)
+
+- Split:
+
+Train: first 70% of timestamps (e.g., Jan → Oct)
+
+Validation: next 15% (Oct → Nov)
+
+Test: last 15% (Nov → Dec)
+
+- Meaning:
+
+Train (first 700 rows): model sees historical data to learn patterns
+
+Validation (next 150 rows): model checks if it generalizes to slightly newer unseen data
+
+Test (last 150 rows): simulate real future predictions, evaluate performance
