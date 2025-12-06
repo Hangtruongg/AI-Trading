@@ -62,13 +62,13 @@ USDT_PAIRS = [
 TIMEFRAMES = [
     ("15 minutes",  TimeFrame(15, TimeFrameUnit.Minute), "15Mins", False),
     ("30 minutes",  TimeFrame(30, TimeFrameUnit.Minute), "30Mins", False),
-    ("60 minutes",  TimeFrame(60, TimeFrameUnit.Minute), "60Mins", False),
+    ("60 minutes",  TimeFrame(1, TimeFrameUnit.Hour), "60Mins", False),
 
-    ("4 hours",     TimeFrame(240, TimeFrameUnit.Minute), "240Mins", False),
-    ("8 hours",     TimeFrame(480, TimeFrameUnit.Minute), "480Mins", False),
-    ("12 hours",    TimeFrame(720, TimeFrameUnit.Minute), "720Mins", False),
-    ("16 hours",    TimeFrame(960, TimeFrameUnit.Minute), "960Mins", False),
-    ("20 hours",    TimeFrame(1200, TimeFrameUnit.Minute),"1200Mins", False),
+    ("4 hours",     TimeFrame(4, TimeFrameUnit.Hour), "240Mins", False),
+    ("8 hours",     TimeFrame(8, TimeFrameUnit.Hour), "480Mins", False),
+    ("12 hours",    TimeFrame(12, TimeFrameUnit.Hour), "720Mins", False),
+    ("16 hours",    TimeFrame(16, TimeFrameUnit.Hour), "960Mins", False),
+    ("20 hours",    TimeFrame(20, TimeFrameUnit.Hour),"1200Mins", False),
 
     ("1 day",       TimeFrame(1,  TimeFrameUnit.Day),     "1Day",   True),
 ]
@@ -81,20 +81,20 @@ TIMEFRAMES = [
 def tf(minutes: int):
     return TimeFrame(minutes, TimeFrameUnit.Minute)
 
-def build_output_path(minutes: int):
-    filename = f"01_USDTpairs_OHLCV_{minutes}Mins.csv"
+def build_output_path(label: str):
+    filename = f"01_BTCpairs_OHLCV_{label}.csv"
     return os.path.join(LARGE_DATA_DIR, filename)
 
 # ================================
 #  Fetch Function
 # ================================
 
-def fetch_ohlcv(minutes: int):
-    print(f"\nFetching OHLCV for timeframe: {minutes} minutes")
+def fetch_ohlcv(tf_obj: TimeFrame, label: str):
+    print(f"\nFetching OHLCV for timeframe: {label}")
 
     request_params = CryptoBarsRequest(
-        symbol_or_symbols=USDT_PAIRS,
-        timeframe=tf(minutes),
+        symbol_or_symbols=BTC_PAIRS, # change this params to USDT_PAIRS if needed 
+        timeframe=tf_obj,
         start=START_DATE,
         end=END_DATE,
     )
@@ -102,7 +102,7 @@ def fetch_ohlcv(minutes: int):
     bars = client.get_crypto_bars(request_params)
     df = bars.df.reset_index()
 
-    output_path = build_output_path(minutes)
+    output_path = build_output_path(label)
     df.to_csv(output_path, index=False)
 
     print(f"Saved → {output_path}")
@@ -115,12 +115,8 @@ def fetch_ohlcv(minutes: int):
 def main():
 
     # NEW FUNCTIONALITY:
-    for minutes in INTRADAY_TIMEFRAMES:
-        fetch_ohlcv(minutes)
-
-    # -------------------------------------------
-    # OLD BEHAVIOR KEPT HERE (commented out)
-    # -------------------------------------------
+    for name, tf_obj, label, is_daily in TIMEFRAMES:
+        fetch_ohlcv(tf_obj, label)
 
 if __name__ == "__main__":
     main()
