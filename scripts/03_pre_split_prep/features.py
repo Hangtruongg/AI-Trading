@@ -31,9 +31,9 @@ TIMEFRAME_LABELS = {
 
 # Mapping timeframe strings to pandas offset aliases
 TIMEFRAME_OFFSETS = {
-    "15m": "15T",
-    "1h": "1H",
-    "4h": "4H",
+    "15m": "15min",
+    "1h": "1h",
+    "4h": "4h",
     "1d": "1D"
 }
 
@@ -42,6 +42,7 @@ def load_ohlcv(pair, timeframe):
     """
     Load OHLCV CSV from large_data directory
     """
+    pair_type = "BTCpairs" if "BTC" in pair else "USDTpairs"
     pair_type = "BTCpairs" if "BTC" in pair else "USDTpairs"
     label = TIMEFRAME_LABELS[timeframe]
     filename = f"01_{pair_type}_OHLCV_{label}.csv"
@@ -95,11 +96,8 @@ def compute_features(df, pair, timeframe):
     features[f"{pair}_OBV_{timeframe}"] = OnBalanceVolumeIndicator(df['close'], df['volume']).on_balance_volume()
     
     # Returns
-    # features[f"{pair}_return1_{timeframe}"] = df['close'].pct_change(1)
-    # features[f"{pair}_return5_{timeframe}"] = df['close'].pct_change(5)
-
-    features[f"{pair}_logret1_{timeframe}"] = np.log(df["close"] / df["close"].shift(1))
-    features[f"{pair}_logret5_{timeframe}"] = np.log(df["close"] / df["close"].shift(5))
+    features[f"{pair}_return1_{timeframe}"] = np.log(df['close'] / df['close'].shift(1))
+    features[f"{pair}_return5_{timeframe}"] = np.log(df['close'] / df['close'].shift(5))
     
     return features
 

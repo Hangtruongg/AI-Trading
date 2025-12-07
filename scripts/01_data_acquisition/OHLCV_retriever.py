@@ -1,9 +1,12 @@
 from alpaca.data.historical import CryptoHistoricalDataClient
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.data.requests import CryptoBarsRequest
+import tqdm
 import yaml
 import os
 from datetime import datetime
+from typing import List
+from dataclasses import dataclass
 
 # ================================
 #  Load Configs
@@ -39,7 +42,15 @@ client = CryptoHistoricalDataClient(api_key=API_KEY, secret_key=SECRET_KEY)
 #  Symbols & Timeframes
 # ================================
 
-BTC_PAIRS = [
+@dataclass
+class Pair:
+    def __init__(self, coin: str, pairs: List[str]):
+        self.coin = coin
+        self.pairs = pairs
+
+BTC_PAIR = Pair(
+    coin="BTC",
+    pairs=[
     "USDT/BTC",
     "BCH/BTC",
     "ETH/BTC",
@@ -47,9 +58,11 @@ BTC_PAIRS = [
     "SOL/BTC",
     "XRP/BTC",
     "TRX/BTC",
-]
+])
 
-USDT_PAIRS = [
+USDT_PAIR = Pair(
+    coin="USDT",
+    pairs=[
     "BTC/USDT",
     "BCH/USDT",
     "ETH/USDT",
@@ -57,7 +70,9 @@ USDT_PAIRS = [
     "SOL/USDT",
     "XRP/USDT",
     "TRX/USDT",
-]
+    ])
+
+PAIRS = [BTC_PAIR, USDT_PAIR]
 
 TIMEFRAMES = [
     ("15 minutes",  TimeFrame(15, TimeFrameUnit.Minute), "15Mins", False),
@@ -81,19 +96,19 @@ TIMEFRAMES = [
 def tf(minutes: int):
     return TimeFrame(minutes, TimeFrameUnit.Minute)
 
-def build_output_path(label: str):
-    filename = f"01_BTCpairs_OHLCV_{label}.csv"
+def build_output_path(label: str, coin: str):
+    filename = f"01_{coin}pairs_OHLCV_{label}.csv"
     return os.path.join(LARGE_DATA_DIR, filename)
 
 # ================================
 #  Fetch Function
 # ================================
 
-def fetch_ohlcv(tf_obj: TimeFrame, label: str):
+def fetch_ohlcv(tf_obj: TimeFrame, label: str, pair: Pair):
     print(f"\nFetching OHLCV for timeframe: {label}")
 
     request_params = CryptoBarsRequest(
-        symbol_or_symbols=BTC_PAIRS, # change this params to USDT_PAIRS if needed 
+        symbol_or_symbols=pair.pairs,
         timeframe=tf_obj,
         start=START_DATE,
         end=END_DATE,
@@ -102,7 +117,7 @@ def fetch_ohlcv(tf_obj: TimeFrame, label: str):
     bars = client.get_crypto_bars(request_params)
     df = bars.df.reset_index()
 
-    output_path = build_output_path(label)
+    output_path = build_output_path(label, pair.coin)
     df.to_csv(output_path, index=False)
 
     print(f"Saved → {output_path}")
@@ -114,9 +129,9 @@ def fetch_ohlcv(tf_obj: TimeFrame, label: str):
 
 def main():
 
-    # NEW FUNCTIONALITY:
-    for name, tf_obj, label, is_daily in TIMEFRAMES:
-        fetch_ohlcv(tf_obj, label)
+    for _, pair in tqdm.tqdm(enumerate(PAIRS), total=len(PAIRS), desc="Pair Groups"):
+        for name, tf_obj, label, is_daily in TIMEFRAMES:
+            fetch_ohlcv(tf_obj, label, pair)
 
 if __name__ == "__main__":
     main()

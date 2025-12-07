@@ -24,13 +24,13 @@ heatmap_usdt_15mins = os.path.join(IMAGE_DIR, "02_USDTpairs_15Mins_Correlation_H
 linechart_btc_1day = os.path.join(IMAGE_DIR_ORG, "02_BTCpairs_1Day_Price_Trend_Linechart.png")
 
 # path to csv files
-csv_BTCpairs_1day = os.path.join(DATA_DIR, "01_BTCPairs_Alpaca_OHLCV_1Day_data.csv")
-csv_BTCpairs_5mins = os.path.join(LARGE_DATA_DIR, "01_BTCPairs_Alpaca_OHLCV_5Mins_data.csv")
-csv_BTCpairs_15mins = os.path.join(LARGE_DATA_DIR, "01_BTCPairs_Alpaca_OHLCV_15Mins_data.csv")
+csv_BTCpairs_1day = os.path.join(DATA_DIR, "01_BTCPairs_OHLCV_1Day_data.csv")
+csv_BTCpairs_5mins = os.path.join(LARGE_DATA_DIR, "01_BTCPairs_OHLCV_5Mins_data.csv")
+csv_BTCpairs_15mins = os.path.join(LARGE_DATA_DIR, "01_BTCPairs_OHLCV_15Mins_data.csv")
 
-csv_USDTpairs_1day = os.path.join(DATA_DIR, "01_USDTPairs_Alpaca_OHLCV_1Day_data.csv")
-csv_USDTpairs_5mins = os.path.join(LARGE_DATA_DIR, "01_USDTPairs_Alpaca_OHLCV_5Mins_data.csv")
-csv_USDTpairs_15mins = os.path.join(LARGE_DATA_DIR, "01_USDTPairs_Alpaca_OHLCV_15Mins_data.csv")
+csv_USDTpairs_1day = os.path.join(DATA_DIR, "01_USDTPairs_OHLCV_1Day_data.csv")
+csv_USDTpairs_5mins = os.path.join(LARGE_DATA_DIR, "01_USDTPairs_OHLCV_5Mins_data.csv")
+csv_USDTpairs_15mins = os.path.join(LARGE_DATA_DIR, "01_USDTPairs_OHLCV_15Mins_data.csv")
 
 # choose timeframe to analyze
 selected_file = csv_USDTpairs_1day # change to another timeframe if needed
