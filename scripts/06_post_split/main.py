@@ -48,13 +48,4 @@ val_df[TARGET_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "y_val.parquet"))
 test_df[FEATURE_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "X_test.parquet"))
 test_df[TARGET_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "y_test.parquet"))
 
-# Load parquet files
-# X_train = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "X_train.parquet")).values
-# y_train = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_train.parquet")).values
-
-# X_val   = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "X_val.parquet")).values
-# y_val   = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_val.parquet")).values
-
-# X_test  = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "X_test.parquet")).values
-# y_test  = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_test.parquet")).values
 

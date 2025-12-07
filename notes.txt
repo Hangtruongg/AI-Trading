@@ -98,3 +98,8 @@ Test (last 150 rows): simulate real future predictions, evaluate performance
 
 ** NOTES:
 - need to consider the bare market and bull market 
+
+# Model training
+- TRAIN_LOSS is the mean squared error (MSE) between your model’s predictions and the true values on the training set.
+
+- Smaller TRAIN_LOSS → predictions are closer to true values.

@@ -13,3 +13,4 @@ python-binance
 alpha-vantage
 ta
 scikit-learn
+torch
