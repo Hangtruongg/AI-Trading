@@ -42,7 +42,7 @@ def load_ohlcv(pair, timeframe):
     """
     Load OHLCV CSV from large_data directory
     """
-    pair_type = "BTCpairs" if "BTC" in pair else "USDTPairs"
+    pair_type = "BTCpairs" if "BTC" in pair else "USDTpairs"
     label = TIMEFRAME_LABELS[timeframe]
     filename = f"01_{pair_type}_OHLCV_{label}.csv"
     filepath = os.path.join(LARGE_DATA_DIR, filename)
@@ -63,6 +63,15 @@ def load_ohlcv(pair, timeframe):
 # Compute indicators for a single pair and timeframe
 def compute_features(df, pair, timeframe):
     features = pd.DataFrame(index=df.index)
+
+    # OHLCV features
+    features[f"{pair}_open_{timeframe}"] = df["open"]
+    features[f"{pair}_high_{timeframe}"] = df["high"]
+    features[f"{pair}_low_{timeframe}"] = df["low"]
+    features[f"{pair}_close_{timeframe}"] = df["close"]
+    features[f"{pair}_volume_{timeframe}"] = df["volume"]
+    features[f"{pair}_vwap_{timeframe}"] = df["vwap"]
+    features[f"{pair}_trade_count_{timeframe}"] = df["trade_count"]
 
     # Trend
     features[f"{pair}_EMA9_{timeframe}"] = EMAIndicator(df['close'], window=9).ema_indicator()
@@ -86,8 +95,11 @@ def compute_features(df, pair, timeframe):
     features[f"{pair}_OBV_{timeframe}"] = OnBalanceVolumeIndicator(df['close'], df['volume']).on_balance_volume()
     
     # Returns
-    features[f"{pair}_return1_{timeframe}"] = df['close'].pct_change(1)
-    features[f"{pair}_return5_{timeframe}"] = df['close'].pct_change(5)
+    # features[f"{pair}_return1_{timeframe}"] = df['close'].pct_change(1)
+    # features[f"{pair}_return5_{timeframe}"] = df['close'].pct_change(5)
+
+    features[f"{pair}_logret1_{timeframe}"] = np.log(df["close"] / df["close"].shift(1))
+    features[f"{pair}_logret5_{timeframe}"] = np.log(df["close"] / df["close"].shift(5))
     
     return features
 
@@ -130,8 +142,11 @@ def build_dataset(pairs, timeframes, base_timeframe="15m"):
     target_coins = ["BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]
 
     for coin in target_coins:
-        master_df[f"{coin}_target_return_15m"] = master_df[f"{coin}_return1_15m"].shift(-1)
-        master_df[f"{coin}_target_up_15m"] = (master_df[f"{coin}_target_return_15m"] > 0).astype(int)
+        # master_df[f"{coin}_target_return_15m"] = master_df[f"{coin}_return1_15m"].shift(-1)
+        # master_df[f"{coin}_target_up_15m"] = (master_df[f"{coin}_target_return_15m"] > 0).astype(int)
+
+        master_df[f"{coin}_target_logret_15m"] = master_df[f"{coin}_logret1_15m"].shift(-1)
+
     
     # Drop last row with NaN target
     master_df = master_df.dropna()

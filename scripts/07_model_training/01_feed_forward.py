@@ -74,6 +74,7 @@ val_loader   = DataLoader(TensorDataset(X_val_tensor, y_val_tensor), batch_size=
 # training loop
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
+print(X_train.shape, y_train.shape)
 model = CryptoMLP(input_dim=X_train.shape[1], output_dim=y_train.shape[1]).to(device)
 criterion = nn.MSELoss()  # for regression; use BCEWithLogitsLoss() if classification
 optimizer = optim.Adam(model.parameters(), lr=0.0005)

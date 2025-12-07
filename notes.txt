@@ -96,10 +96,17 @@ Validation (next 150 rows): model checks if it generalizes to slightly newer uns
 
 Test (last 150 rows): simulate real future predictions, evaluate performance
 
+- detect bull and bear market
++ consider making time window for a specific market condition(bear market or bull market) -> macro trend 
+
 ** NOTES:
 - need to consider the bare market and bull market 
+
+# Post split (normlize data and split into X y data)
+- Normalize per rolling windown
 
 # Model training
 - TRAIN_LOSS is the mean squared error (MSE) between your model’s predictions and the true values on the training set.
 
 - Smaller TRAIN_LOSS → predictions are closer to true values.
+
