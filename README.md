@@ -3,29 +3,30 @@
 ### Problem Definition
 **Concide Description of the problem**
 
-We aim to build a machine learning model that predicts the short- and long-term trend of cryptocurrency prices based on historical market data.
+We aim to build a machine learning model that predicts the long-term trend of cryptocurrency prices based on historical market data.
 
 
 **Target**
+
 The model will predict the price movement direction over multiple time horizons:
 
-- Short-term: 5 minutes and 15 minutes
-
-- Long-term: 1 day
+- [15, 30, 60] mins
+- [4. 8, 12, 16, 20] hours
+- 1 day
 
 **Input Features**
-- Raw market data (OHLCV): Open price, high price, low price, close price, volume, vwap
-- Technical indicators: e.g., EMA, RSI, MACD, Bollinger Bands
-- Sentiment data: from news articles, Twitter, and other social media sources
+- Raw market data (OHLCV): Open price, high price, low price, close price
+- Technical indicators: Volume, VWAP, Trade Count, EMA, MACD, RSI, ATR, Boilinger Bands, OBV, log return (past)
+- Sentiment data: from news articles, Twitter, and other social media sources (not implemented yet)
 
-## Data Acquisition
+## Step 1: Data Acquisition
 **Approach to Acquire Raw Data**
 
 We will obtain historical cryptocurrency data via the Alpaca API:
 
 1. Targeting the crypto market, including major coins such as BTC, ETH, and selected altcoins
 
-2. Requesting historical OHLCV data over different intervals: 5-minute, 15-minute, and daily bars
+2. Requesting historical OHLCV data over different intervals
 
 3. Storing the raw data locally in CSV files for preprocessing and feature engineering
 
@@ -35,15 +36,14 @@ We will obtain historical cryptocurrency data via the Alpaca API:
 
 **Script**
 
-[scripts/01_data_acquisition/OHLCV_retriever.py](./scripts/01_data_acqisition/OHLCV_retriever.py)
+[scripts/01_data_acquisition/OHLCV_retriever.py](./scripts/01_data_acquisition/OHLCV_retriever.py)
 
-Pulls **1-day** adjusted bars (adjusts for plits and dividends) from **2020-01-01 -> 2025-06-25** and writes `.csv` files to folder `data`
+Pulls data from **2020-01-01 -> 2025-09-12** and writes `.csv` files to folder `data/large_data`
 
-Bar data example: 
+Data example: 
+[data/large_data/01_USDTpairs_OHLCV_15Mins.csv](./data/large_data/01_USDTpairs_OHLCV_15Mins.csv)
 
-[bar_data_example](./data/01_BTCPairs_Alpaca_OHLCV_1Day_data.csv)
-
-## Data Understanding
+## Step 2: Data Understanding (old version need to update)
 **Correlation heatmap for log returns of several cryptocurrencies**
 
 ![02_correlation_heatmap](./images/02_heatmaps_3x3_grid.png)
@@ -56,15 +56,15 @@ Focus on the pairs with the highest absolite values (strongest positive correlat
 
 --> Cross-Asset Feature Generation
 
-## Data Preparation (Pre-Split)
+## Step 3: Data Preparation (Pre-Split)
 
 **Primary Focus**
-- Target: BTC/USDT
-- Features can be generated: Lagged Return, Cross-Asset Spread, Cross-Asset RSI, Cross-Asset MACD
-(momentum, volatility and order flow)
+- Target: BTC/USDT, ETH/USDT, LTC/USDT, SOL/USDT
+- TIMEFRAMES = 15m
 
 **Secondary Focus**
-- consider to use the pair with the weakest correlation like BNB/DAI or LTC/DAI or USDC/DAI to measure market decoupling
+- BTCpairs: ETH/BTC, LTC/BTC, SOL/BTC
+- TIMEFRAMES = ["15m", "1h", "4h", "1d"]
 
 **Technical indicators**
 - EMA (Exponential MA): captures recent trend more heavily (20,50)
@@ -72,32 +72,74 @@ Focus on the pairs with the highest absolite values (strongest positive correlat
 - Bollinger Bands: (20,2): Volatility & breakout signals
 - ATR (Average True Range) : (14): Measures volatility
 - VWAP: weigted average price fpr institional bias
-- Extra: SMA, MACD
+- Volume
+- Trade Count
+- MACD
+- OBV
+- Log Return
+- Extra: SMA (if consider bull and bear market)
 
 **Extra Features**
-- Cross-asset features: BTC dominance, ETH/BTC returns vs BTC/USDT returns, correlations or ratios of altcoins to BTC
-- sentiment from news, twitter, reddit: could be sentiment polarity scores per timestamp
-
-**Targets**
-- Price movement direction (classification):
-    + Binary: Up(1)/Down(0)
-    + Horizons: 5m, 15m, 1-day
-- Price return (regression)
-    + target = log return over next horizon
+- sentiment from news, twitter, reddit: could be sentiment polarity scores per timestamp (not implemented yet)
 
 **Process**
 - Load raw OHLCV data
-- Compute returns for symbol BTC/USDT
-- Compute technical indicators for BTC/USDT using libraries `ta`
-- Align all features and target to the same timestamp
-- Normalize/scale features (if needed)
+- Compute raw features for all pairs 
+- Compute technical indicators for all pairs using libraries `ta`
+- Align all features and target to the same timestamp (15min)
 - Drop NaN rows after indicator computation
 
-**Plots**
+**Plots** (old version need to update)
 ![03_features_technical_indicators](./images/03_features_technical_3x3_grid.png)
 
 **Feature Selection**
-- Reflect trend: EMA20, EMA50
-- Reflect momentum: RSI, MACD
-- Reflect volatility: ATR, Bollinger Bands
-- Optional: cross-asset returns
+- Reflect trend: EMA9, EMA21, EMA50
+- Reflect momentum: RSI14, MACD, MACD_signal
+- Reflect volatility: ATR14, Bollinger Bands(high/low)
+- OBV
+- Log_return (past)
+
+**Target**
+- Log_return (future)
+- Target coins: ["BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]
+
+## Step 4: Split Data
+
+- Rolling window 200 (approximatly 50 hours)
+- Normalize data using Z-Score
+
+**Script:**
+[scripts/04_split_data/split_dataset.py](./scripts/04_split_data/split_dataset.py)
+
+## Step 5: Post-Split
+
+- Split into X and y data for train/val/test
+- Drop missing value
+
+## Step 7: Model Training
+
+### (1). Feed Forward
+
+**Step:**
+
+
+**Script**
+[scripts/07_model_training/01_feed_forward.py](./scripts/07_model_training/01_feed_forward.py)
+
+**Plots**
+
+**Models:**
+[07_01_feed_forward.pt](./models/07_01_feed_forward.pt)
+
+### (2). LSTM
+
+**Step:**
+
+
+**Script**
+[scripts/07_model_training/02_LSTM.py](./scripts/07_model_training/02_LSTM.py)
+
+**Plots**
+
+**Models:**
+[07_02_LSTM.pt](./models/07_02_LSTM.pt)
