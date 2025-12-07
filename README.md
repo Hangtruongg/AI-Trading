@@ -121,7 +121,15 @@ Focus on the pairs with the highest absolite values (strongest positive correlat
 ### (1). Feed Forward
 
 **Step:**
-
+- Loads experiment config and the engineered feature list
+- Builds a simple MLP regressor with:
+  - ReLU activations
+  - Adam optimizer
+  - Learning rate: 0.005
+  - Batch size: 64
+  - Criterion: MSEloss
+- Implenment early stopping
+- Saves best checkpoints for lowest validation loss
 
 **Script**
 [scripts/07_model_training/01_feed_forward.py](./scripts/07_model_training/01_feed_forward.py)
@@ -134,6 +142,10 @@ Focus on the pairs with the highest absolite values (strongest positive correlat
 ### (2). LSTM
 
 **Step:**
+- Create sequence with sequence length = 16
+- Batch size: 64
+- min_delta = 1e-4  
+- implement early stopping 
 
 
 **Script**

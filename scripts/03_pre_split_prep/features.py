@@ -96,8 +96,8 @@ def compute_features(df, pair, timeframe):
     features[f"{pair}_OBV_{timeframe}"] = OnBalanceVolumeIndicator(df['close'], df['volume']).on_balance_volume()
     
     # Returns
-    features[f"{pair}_return1_{timeframe}"] = np.log(df['close'] / df['close'].shift(1))
-    features[f"{pair}_return5_{timeframe}"] = np.log(df['close'] / df['close'].shift(5))
+    features[f"{pair}_logret1_{timeframe}"] = np.log(df["close"] / df["close"].shift(1))
+    features[f"{pair}_logret5_{timeframe}"] = np.log(df["close"] / df["close"].shift(5))
     
     return features
 
