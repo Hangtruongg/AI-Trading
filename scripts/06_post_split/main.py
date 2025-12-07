@@ -29,10 +29,10 @@ test_df.set_index("timestamp", inplace=True)
 
 # Define X and y columns
 IGNORE_COLS = ["SMA200", "regime", "regime_block"]
-FEATURE_COLUMNS = [col for col in train_df.columns if "target" not in col and col not in IGNORE_COLS]
+FEATURE_COLUMNS = [col for col in train_df.columns if "target" not in col]
 TARGET_COLUMNS  = [col for col in train_df.columns if "target" in col]
 
-# Frop missing values
+# Drop missing values
 train_df = train_df.dropna(subset=FEATURE_COLUMNS)
 val_df   = val_df.dropna(subset=FEATURE_COLUMNS)
 test_df  = test_df.dropna(subset=FEATURE_COLUMNS)
