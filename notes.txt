@@ -110,3 +110,16 @@ Test (last 150 rows): simulate real future predictions, evaluate performance
 
 - Smaller TRAIN_LOSS → predictions are closer to true values.
 
+
+# Version notes (commits): 
+1.Version: no scrolling window, no bear/bull market, full train data set normalized with standard_scaler fit() and transfrom()
+- 04_data_split(as csv dataset)
+- update post split (as parquet file) + rename to feature selection
+- model training example (feed forward, LSTM) best 0.1262
+
+2.Version: scrolling window, bear/bull market, SMA200, regime, normalized before splitting with Z-score scalling, but leakage (val_loss = 0.000), data normalized not fully ([-17,14])
+- update split data (include normalize and drop NaN) + post split
+- update drop inf values
+
+3.Version: scrolling window, no bear/bull market, normalized before splitting with z-score scalling, weird action (epoch 7=0.002 -> epoch 8 = 12.235), data not normalized probably ([-61,41])
+- change split data without consider bear and bull market (because of overfitting reason)
