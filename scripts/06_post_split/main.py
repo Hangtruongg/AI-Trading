@@ -19,11 +19,6 @@ TRAIN_FILE = os.path.join(SPLIT_DATA_DIR, "train.csv")
 VAL_FILE   = os.path.join(SPLIT_DATA_DIR, "val.csv")
 TEST_FILE  = os.path.join(SPLIT_DATA_DIR, "test.csv")
 
-TRAIN_SCALED_FILE = os.path.join(SPLIT_DATA_DIR, "train_scaled.csv")
-VAL_SCALED_FILE   = os.path.join(SPLIT_DATA_DIR, "val_scaled.csv")
-TEST_SCALED_FILE  = os.path.join(SPLIT_DATA_DIR, "test_scaled.csv")
-SCALER_PATH = os.path.join(LARGE_DATA_DIR, "05_feature_scaler.pkl")
-
 # Read csv files
 train_df = pd.read_csv(TRAIN_FILE, parse_dates=["timestamp"])
 train_df.set_index("timestamp", inplace=True)
@@ -32,11 +27,15 @@ val_df.set_index("timestamp", inplace=True)
 test_df = pd.read_csv(TEST_FILE, parse_dates=["timestamp"])
 test_df.set_index("timestamp", inplace=True)
 
-# feature columns
-FEATURE_COLUMNS = [col for col in train_df.columns if "target" not in col]
+# Define X and y columns
+IGNORE_COLS = ["SMA200", "regime", "regime_block"]
+FEATURE_COLUMNS = [col for col in train_df.columns if "target" not in col and col not in IGNORE_COLS]
+TARGET_COLUMNS  = [col for col in train_df.columns if "target" in col]
 
-# target columns
-TARGET_COLUMNS = [col for col in train_df.columns if "target" in col]
+# Frop missing values
+train_df = train_df.dropna(subset=FEATURE_COLUMNS)
+val_df   = val_df.dropna(subset=FEATURE_COLUMNS)
+test_df  = test_df.dropna(subset=FEATURE_COLUMNS)
 
 # Save post-split data as parquet
 train_df[FEATURE_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "X_train.parquet"))
@@ -48,4 +47,5 @@ val_df[TARGET_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "y_val.parquet"))
 test_df[FEATURE_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "X_test.parquet"))
 test_df[TARGET_COLUMNS].to_parquet(os.path.join(POST_SPLIT_DIR, "y_test.parquet"))
 
-
+print("Post-split datasets saved successfully!")
+print("Train:", len(train_df), "Val:", len(val_df), "Test:", len(test_df))

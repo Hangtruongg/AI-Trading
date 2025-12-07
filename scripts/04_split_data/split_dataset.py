@@ -33,6 +33,7 @@ df.set_index("timestamp", inplace=True)
 # Detect regimes
 pairs = ["ETHBTC", "LTCBTC", "SOLBTC", "BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]
 timeframe = "15m"
+WINDOW = 200  # rolling window for z-score normalization (roughly 50 hours)
 
 for p in pairs:
     close_col = f"{p}_close_{timeframe}"
@@ -43,6 +44,17 @@ for p in pairs:
 
 # identify consecutive regime blocks
 df["regime_block"] = (df["regime"] != df["regime"].shift(1)).cumsum()
+
+IGNORE_COLS = ["regime", "regime_block", "SMA200"]
+FEATURE_COLUMNS = [col for col in df.columns if "target" not in col and col not in IGNORE_COLS]
+
+def rolling_zscore(series, window):
+    return (series - series.rolling(window).mean()) / series.rolling(window).std()
+
+for col in FEATURE_COLUMNS:
+    df[col] = rolling_zscore(df[col], WINDOW)
+
+df = df.dropna(subset=FEATURE_COLUMNS)
 
 blocks = df.groupby("regime_block")
 
