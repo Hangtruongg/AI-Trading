@@ -4,6 +4,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import TensorDataset, DataLoader
+import numpy as np
 
 #config
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -25,11 +26,6 @@ TRAIN_FILE = os.path.join(SPLIT_DATA_DIR, "train.csv")
 VAL_FILE   = os.path.join(SPLIT_DATA_DIR, "val.csv")
 TEST_FILE  = os.path.join(SPLIT_DATA_DIR, "test.csv")
 
-TRAIN_SCALED_FILE = os.path.join(SPLIT_DATA_DIR, "train_scaled.csv")
-VAL_SCALED_FILE   = os.path.join(SPLIT_DATA_DIR, "val_scaled.csv")
-TEST_SCALED_FILE  = os.path.join(SPLIT_DATA_DIR, "test_scaled.csv")
-SCALER_PATH = os.path.join(LARGE_DATA_DIR, "05_feature_scaler.pkl")
-
 # Load parquet files
 X_train = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "X_train.parquet")).values
 y_train = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_train.parquet")).values
@@ -39,6 +35,10 @@ y_val   = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_val.parquet")).values
 
 X_test  = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "X_test.parquet")).values
 y_test  = pd.read_parquet(os.path.join(POST_SPLIT_DIR, "y_test.parquet")).values
+
+# check log
+print("X_train min/max:", X_train.min(), X_train.max())
+print("y_train min/max:", y_train.min(), y_train.max())
 
 # ---------------------
 # Define the MLP model
