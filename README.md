@@ -5,7 +5,6 @@
 
 We aim to build a machine learning model that predicts the long-term trend of cryptocurrency prices based on historical market data.
 
-
 **Target**
 
 The model will predict the price movement direction over multiple time horizons:
@@ -25,90 +24,80 @@ The model will predict the price movement direction over multiple time horizons:
 We will obtain historical cryptocurrency data via the Alpaca API:
 
 1. Targeting the crypto market, including major coins such as BTC, ETH, and selected altcoins
-
 2. Requesting historical OHLCV data over different intervals
-
 3. Storing the raw data locally in CSV files for preprocessing and feature engineering
 
 **APIs Used**
-
 - Alpaca
 
 **Script**
-
 [scripts/01_data_acquisition/OHLCV_retriever.py](./scripts/01_data_acquisition/OHLCV_retriever.py)
 
 Pulls data from **2020-01-01 -> 2025-09-12** and writes `.csv` files to folder `data/large_data`
 
-Data example: 
+Data example:  
 [data/large_data/01_USDTpairs_OHLCV_15Mins.csv](./data/large_data/01_USDTpairs_OHLCV_15Mins.csv)
 
-## Step 2: Data Understanding (old version need to update)
-**Correlation heatmap for log returns of several cryptocurrencies**
+---
 
-![02_correlation_heatmap](./images/02_heatmaps_3x3_grid.png)
+## Step 2: Data Understanding 
 
-Focus on the pairs with the highest absolite values (strongest positive correlation) on correlation heatmap
+### Correlation Heatmaps (Log Returns)
+Correlation matrices were created for all timeframes (5m → 1D), separately for USDT pairs and BTC pairs.  
+These show how strongly cryptocurrencies move together and help identify redundant vs. independent assets.
 
-- BTC and ETH are the two largest cryptocurrencies and have strong positive correlation (r>0.8)
+Example grids:
+- `images/02_USDTpairs_heatmaps_grid.png`
+- `images/02_BTCpairs_heatmaps_grid.png`
 
-- BTC/USTD shows a strong buy signal, expected that another highly correlated pair like ETH/USTD or SOL/USTD to follow
+### Strong & Weak Pair Trend Comparison
+Using the **1D USDT correlation heatmap**, we selected:
+- Two **strongest positively correlated** pairs
+- One **weakest correlated** pair
 
---> Cross-Asset Feature Generation
+Their normalized line charts help visualize long-horizon co-movement.  
+Output saved under: `images/03_features_plotting/`
+
+---
 
 ## Step 3: Data Preparation (Pre-Split)
 
-**Primary Focus**
-- Target: BTC/USDT, ETH/USDT, LTC/USDT, SOL/USDT
-- TIMEFRAMES = 15m
+### Focus
+- **Main target pairs:** BTC/USDT, ETH/USDT, LTC/USDT, SOL/USDT
+- **Base timeframe:** 15m
+- **Secondary BTC-pairs:** ETH/BTC, LTC/BTC, SOL/BTC
 
-**Secondary Focus**
-- BTCpairs: ETH/BTC, LTC/BTC, SOL/BTC
-- TIMEFRAMES = ["15m", "1h", "4h", "1d"]
-
-**Technical indicators**
-- EMA (Exponential MA): captures recent trend more heavily (20,50)
-- RSI (Relative Strength Index): dectects overbought/oversold (14)
-- Bollinger Bands: (20,2): Volatility & breakout signals
-- ATR (Average True Range) : (14): Measures volatility
-- VWAP: weigted average price fpr institional bias
-- Volume
-- Trade Count
-- MACD
-- OBV
+### Technical Indicators
+Computed using `ta`:
+- EMA, RSI, MACD, ATR, Bollinger Bands
+- VWAP, Volume, Trade Count, OBV
 - Log Return
-- Extra: SMA (if consider bull and bear market)
 
-**Extra Features**
-- sentiment from news, twitter, reddit: could be sentiment polarity scores per timestamp (not implemented yet)
+All features aligned to 15m timestamps.
 
-**Process**
-- Load raw OHLCV data
-- Compute raw features for all pairs 
-- Compute technical indicators for all pairs using libraries `ta`
-- Align all features and target to the same timestamp (15min)
-- Drop NaN rows after indicator computation
+### Technical Indicator Correlation (Clean Matrix)
+We built a compact **12×12** correlation matrix using:
+- 4 USDT pairs (BTC, ETH, LTC, SOL)
+- 3 indicators each (EMA9, MACD, RSI14)
+- 15m timeframe
 
-**Plots** (old version need to update)
-![03_features_technical_indicators](./images/03_features_technical_3x3_grid.png)
+This helps check redundancy and confirms that RSI, EMA, and MACD contribute distinct signal types.
 
-**Feature Selection**
-- Reflect trend: EMA9, EMA21, EMA50
-- Reflect momentum: RSI14, MACD, MACD_signal
-- Reflect volatility: ATR14, Bollinger Bands(high/low)
-- OBV
-- Log_return (past)
+Result saved at:  
+`images/03_features_plotting/USDT_4pairs_15m_technical_correlation.png`
 
-**Target**
-- Log_return (future)
-- Target coins: ["BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]
+### Target
+Future log-return for:
+`["BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]`
+
+---
 
 ## Step 4: Split Data
 
 - Rolling window 200 (approximatly 50 hours)
 - Normalize data using Z-Score
 
-**Script:**
+**Script:**  
 [scripts/04_split_data/split_dataset.py](./scripts/04_split_data/split_dataset.py)
 
 ## Step 5: Post-Split
@@ -134,24 +123,21 @@ Focus on the pairs with the highest absolite values (strongest positive correlat
 **Script**
 [scripts/07_model_training/01_feed_forward.py](./scripts/07_model_training/01_feed_forward.py)
 
-**Plots**
-
-**Models:**
+**Models:**  
 [07_01_feed_forward.pt](./models/07_01_feed_forward.pt)
+
+---
 
 ### (2). LSTM
 
 **Step:**
 - Create sequence with sequence length = 16
 - Batch size: 64
-- min_delta = 1e-4  
-- implement early stopping 
+- min_delta = 1e-4
+- implement early stopping
 
-
-**Script**
+**Script**  
 [scripts/07_model_training/02_LSTM.py](./scripts/07_model_training/02_LSTM.py)
 
-**Plots**
-
-**Models:**
+**Models:**  
 [07_02_LSTM.pt](./models/07_02_LSTM.pt)
