@@ -233,7 +233,7 @@ if __name__ == "__main__":
     dataset = build_dataset(all_pairs, TIMEFRAMES, base_timeframe="15m")
     
     # Optionally, save dataset
-    dataset.to_csv(os.path.join(LARGE_DATA_DIR, "03_crypto_ml_dataset.csv"))
+    dataset.to_parquet(os.path.join(LARGE_DATA_DIR, "03_crypto_ml_dataset.parquet"))
     
     print("Dataset ready!")
     print(dataset.head())

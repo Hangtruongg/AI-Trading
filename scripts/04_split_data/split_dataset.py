@@ -11,11 +11,11 @@ IMAGE_DIR = os.path.join(BASE_DIR, "../../images/03_features_plotting")
 IMAGE_DIR_ORG = os.path.join(BASE_DIR, "../../images")
 os.makedirs(IMAGE_DIR, exist_ok=True)
 os.makedirs(IMAGE_DIR_ORG, exist_ok=True)
-DATASET_FILE = os.path.join(LARGE_DATA_DIR, "03_crypto_ml_dataset.csv")
+DATASET_FILE = os.path.join(LARGE_DATA_DIR, "03_crypto_ml_dataset.parquet")
 
-TRAIN_FILE = "train.csv"
-VAL_FILE   = "val.csv"
-TEST_FILE  = "test.csv"
+TRAIN_FILE = "train.parquet"
+VAL_FILE   = "val.parquet"
+TEST_FILE  = "test.parquet"
 
 # Ratios for splits
 TRAIN_RATIO = 0.7
@@ -25,9 +25,7 @@ TEST_RATIO  = 0.15
 # -------------------------------
 # 1) Load dataset
 # -------------------------------
-df = pd.read_csv(DATASET_FILE, parse_dates=["timestamp"])
-df = df.sort_values("timestamp")
-df.set_index("timestamp", inplace=True)
+df = pd.read_parquet(DATASET_FILE)
 
 print(f"Original dataset size: {len(df)} rows")
 
@@ -83,9 +81,9 @@ print(f"  Test:  {test_df.index.min()} to {test_df.index.max()}")
 # -------------------------------
 os.makedirs(SPLIT_DATA_DIR, exist_ok=True)
 
-train_df.to_csv(os.path.join(SPLIT_DATA_DIR, TRAIN_FILE))
-val_df.to_csv(os.path.join(SPLIT_DATA_DIR, VAL_FILE))
-test_df.to_csv(os.path.join(SPLIT_DATA_DIR, TEST_FILE))
+train_df.to_parquet(os.path.join(SPLIT_DATA_DIR, TRAIN_FILE))
+val_df.to_parquet(os.path.join(SPLIT_DATA_DIR, VAL_FILE))
+test_df.to_parquet(os.path.join(SPLIT_DATA_DIR, TEST_FILE))
 
 print(f"\n{'='*60}")
 print(f"SPLITS SAVED SUCCESSFULLY - NO NORMALIZATION")
