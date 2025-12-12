@@ -54,6 +54,12 @@ def load_ohlcv(pair, timeframe):
     
     df = pd.read_csv(filepath, parse_dates=['timestamp'])
     df.set_index('timestamp', inplace=True)
+    
+    # Remove duplicate timestamps (keep first occurrence)
+    df = df[~df.index.duplicated(keep='first')]
+    
+    # Sort by timestamp to ensure temporal order
+    df = df.sort_index()
 
     # filter column 
     required_cols = ['open', 'high', 'low', 'close', 'volume', 'trade_count', 'vwap']
@@ -63,42 +69,70 @@ def load_ohlcv(pair, timeframe):
 
 # Compute indicators for a single pair and timeframe
 def compute_features(df, pair, timeframe):
+    """
+    Compute ML-ready features for a single crypto pair and timeframe.
+    All features are stationary or relative to current price/previous value.
+    """
     features = pd.DataFrame(index=df.index)
 
-    # OHLCV features
-    features[f"{pair}_open_{timeframe}"] = df["open"]
-    features[f"{pair}_high_{timeframe}"] = df["high"]
-    features[f"{pair}_low_{timeframe}"] = df["low"]
-    features[f"{pair}_close_{timeframe}"] = df["close"]
-    features[f"{pair}_volume_{timeframe}"] = df["volume"]
-    features[f"{pair}_vwap_{timeframe}"] = df["vwap"]
-    features[f"{pair}_trade_count_{timeframe}"] = df["trade_count"]
+    # -----------------------------
+    # 1. Log returns for OHLC prices
+    # -----------------------------
+    for col in ["open", "high", "low", "close"]:
+        features[f"{pair}_{col}_logret_{timeframe}"] = np.log(df[col] / df[col].shift(1))
 
-    # Trend
-    features[f"{pair}_EMA9_{timeframe}"] = EMAIndicator(df['close'], window=9).ema_indicator()
-    features[f"{pair}_EMA21_{timeframe}"] = EMAIndicator(df['close'], window=21).ema_indicator()
-    features[f"{pair}_EMA50_{timeframe}"] = EMAIndicator(df['close'], window=50).ema_indicator()
-    
-    macd = MACD(df['close'], window_slow=26, window_fast=12, window_sign=9)
-    features[f"{pair}_MACD_{timeframe}"] = macd.macd()
-    features[f"{pair}_MACD_signal_{timeframe}"] = macd.macd_signal()
-    
-    # Momentum
-    features[f"{pair}_RSI14_{timeframe}"] = RSIIndicator(df['close'], window=14).rsi()
-    
-    # Volatility
-    features[f"{pair}_ATR14_{timeframe}"] = AverageTrueRange(df['high'], df['low'], df['close'], window=14).average_true_range()
-    bb = BollingerBands(df['close'], window=20, window_dev=2)
-    features[f"{pair}_BB_high_{timeframe}"] = bb.bollinger_hband()
-    features[f"{pair}_BB_low_{timeframe}"]  = bb.bollinger_lband()
-    
-    # Volume
-    features[f"{pair}_OBV_{timeframe}"] = OnBalanceVolumeIndicator(df['close'], df['volume']).on_balance_volume()
-    
-    # Returns
+    # -----------------------------
+    # 2. Volume & VWAP features
+    # -----------------------------
+    features[f"{pair}_volume_pct_{timeframe}"] = df["volume"].pct_change().fillna(0)
+    features[f"{pair}_vwap_diff_{timeframe}"] = (df["vwap"] - df["close"]) / df["close"]
+    features[f"{pair}_trade_count_pct_{timeframe}"] = df["trade_count"].pct_change().fillna(0)
+
+    # -----------------------------
+    # 3. Trend indicators (EMA, MACD)
+    # -----------------------------
+    ema_windows = [9, 21, 50]
+    for w in ema_windows:
+        ema = EMAIndicator(df["close"], window=w).ema_indicator()
+        features[f"{pair}_EMA{w}_{timeframe}"] = ema / df["close"] - 1  # relative to price
+
+    macd = MACD(df["close"], window_slow=26, window_fast=12, window_sign=9)
+    features[f"{pair}_MACD_{timeframe}"] = macd.macd() / df["close"]
+    features[f"{pair}_MACD_signal_{timeframe}"] = macd.macd_signal() / df["close"]
+
+    # -----------------------------
+    # 4. Momentum indicators
+    # -----------------------------
+    features[f"{pair}_RSI14_{timeframe}"] = RSIIndicator(df["close"], window=14).rsi() / 100  # 0-1
+
+    # -----------------------------
+    # 5. Volatility indicators
+    # -----------------------------
+    atr = AverageTrueRange(df["high"], df["low"], df["close"], window=14).average_true_range()
+    features[f"{pair}_ATR14_{timeframe}"] = atr / df["close"]  # relative
+
+    bb = BollingerBands(df["close"], window=20, window_dev=2)
+    features[f"{pair}_BB_high_{timeframe}"] = bb.bollinger_hband() / df["close"] - 1
+    features[f"{pair}_BB_low_{timeframe}"] = bb.bollinger_lband() / df["close"] - 1
+
+    # -----------------------------
+    # 6. Volume oscillator - OBV
+    # -----------------------------
+    obv = OnBalanceVolumeIndicator(df["close"], df["volume"]).on_balance_volume()
+    features[f"{pair}_OBV_pct_{timeframe}"] = obv.pct_change().fillna(0)
+
+    # -----------------------------
+    # 7. Multi-period log returns
+    # -----------------------------
     features[f"{pair}_logret1_{timeframe}"] = np.log(df["close"] / df["close"].shift(1))
     features[f"{pair}_logret5_{timeframe}"] = np.log(df["close"] / df["close"].shift(5))
-    
+
+    # -----------------------------
+    # 8. Optional: further normalized EMA (by local volatility)
+    # -----------------------------
+    # This can be uncommented if you want EMA relative to recent volatility
+    # features[f"{pair}_EMA50_volnorm_{timeframe}"] = (EMAIndicator(df["close"], window=50).ema_indicator() - df["close"]) / df["close"].rolling(20).std()
+
     return features
 
 # build ML-ready dataset from multiple pairs and timeframes
@@ -119,35 +153,72 @@ def build_dataset(pairs, timeframes, base_timeframe="15m"):
                 feat_df = compute_features(df, pair.replace("/", ""), tf)
 
                 # Resample/align to base timeframe
-                feat_df = feat_df.resample(TIMEFRAME_OFFSETS[base_timeframe]).last().ffill()
-                tf_dfs.append(feat_df)
+                # CRITICAL: Use only PAST completed values to avoid look-ahead bias
+                if tf == base_timeframe:
+                    # Same timeframe - no resampling needed
+                    feat_df = feat_df[~feat_df.index.duplicated(keep='first')].sort_index()
+                    tf_dfs.append(feat_df)
+                else:
+                    # Higher timeframe - align to base frequency using forward-fill
+                    # This propagates the last completed candle forward until the next one
+                    feat_df_resampled = feat_df.resample(TIMEFRAME_OFFSETS[base_timeframe]).asfreq()
+                    feat_df_resampled = feat_df_resampled.ffill()
+                    feat_df_resampled = feat_df_resampled[~feat_df_resampled.index.duplicated(keep='first')]
+                    tf_dfs.append(feat_df_resampled)
             except Exception as e:
                 print(f"Skipping {pair} {tf} due to error: {e}")
                 continue
         
         # Merge all features for this timeframe
         if tf_dfs:
-            tf_features = pd.concat(tf_dfs, axis=1)
+            tf_features = pd.concat(tf_dfs, axis=1, join='outer')
             if master_df.empty:
                 master_df = tf_features
             else:
                 master_df = master_df.join(tf_features, how="outer")
     
-    # Forward fill missing values
-    master_df = master_df.ffill().dropna()
-
-    # Target column: predict next 15-min return of BTC/USDT
+    # Target column: predict future returns of crypto pairs
+    # CRITICAL: Create targets FIRST before any NaN handling to maintain temporal integrity
     target_coins = ["BTCUSDT", "ETHUSDT", "LTCUSDT", "SOLUSDT"]
 
     for coin in target_coins:
-        # master_df[f"{coin}_target_return_15m"] = master_df[f"{coin}_return1_15m"].shift(-1)
-        # master_df[f"{coin}_target_up_15m"] = (master_df[f"{coin}_target_return_15m"] > 0).astype(int)
-
-        master_df[f"{coin}_target_logret_15m"] = master_df[f"{coin}_logret1_15m"].shift(-1)
-
+        # Target: CUMULATIVE return over next 4 hours (16 periods ahead)
+        # Use the close_logret feature to derive the cumulative return
+        # We need to sum the log returns from now to 16 periods ahead
+        logret_col = f"{coin}_close_logret_15m"
+        
+        # Cumulative return = sum of log returns
+        master_df[f"{coin}_target_logret_4h"] = master_df[logret_col].rolling(16).sum().shift(-16)
+        
+        # Target: CUMULATIVE return over next 1 day (96 periods ahead)
+        master_df[f"{coin}_target_logret_1d"] = master_df[logret_col].rolling(96).sum().shift(-96)
     
-    # Drop last row with NaN target
+    # Now handle remaining NaN values
+    # After resampling with ffill, we mainly need to handle:
+    # 1. Initial indicator warm-up periods (EMA50, RSI14, BB20, etc.)
+    # 2. Any small gaps from data quality issues
+    feature_cols = [col for col in master_df.columns if "target" not in col]
+    
+    # Use a conservative forward-fill limit
+    # Since indicators need warm-up (EMA50~50 periods, RSI14~14 periods, BB20~20 periods)
+    # But we don't want to propagate stale data too far
+    # limit=10 allows reasonable warm-up filling without excessive staleness
+    for col in feature_cols:
+        master_df[col] = master_df[col].ffill(limit=10)
+    
+    # Drop rows with ANY remaining NaN in features OR targets
+    initial_rows = len(master_df)
     master_df = master_df.dropna()
+    print(f"\nDropped {initial_rows - len(master_df)} rows with NaN values")
+    print(f"Final dataset shape: {master_df.shape}")
+    print(f"Date range: {master_df.index.min()} to {master_df.index.max()}")
+    
+    # Sanity check: print target statistics
+    target_cols = [col for col in master_df.columns if "target" in col]
+    print(f"\nTarget statistics:")
+    for col in target_cols:
+        print(f"  {col}: mean={master_df[col].mean():.6f}, std={master_df[col].std():.6f}")
+    
     return master_df
 
 # ==============================

@@ -22,13 +22,6 @@ TRAIN_RATIO = 0.7
 VAL_RATIO   = 0.15
 TEST_RATIO  = 0.15 
 
-WINDOW = 200
-
-def rolling_zscore(series, window):
-    roll_mean = series.rolling(window=window, min_periods=window).mean()
-    roll_std  = series.rolling(window=window, min_periods=window).std()
-    return (series - roll_mean) / roll_std
-
 # -------------------------------
 # 1) Load dataset
 # -------------------------------
@@ -36,63 +29,57 @@ df = pd.read_csv(DATASET_FILE, parse_dates=["timestamp"])
 df = df.sort_values("timestamp")
 df.set_index("timestamp", inplace=True)
 
-# -------------------------------
-# 2) Split by timestamp
-# -------------------------------
-total_len = len(df)
-train_end = int(total_len * TRAIN_RATIO)
-val_end   = int(total_len * (TRAIN_RATIO + VAL_RATIO))
-
-train_df = df.iloc[:train_end]
-val_df   = df.iloc[train_end:val_end]
-test_df  = df.iloc[val_end:]
+print(f"Original dataset size: {len(df)} rows")
 
 # -------------------------------
-# 3) Identify features & targets
+# 2) Identify features & targets (BEFORE splitting)
 # -------------------------------
 IGNORE_COLS = []
 FEATURE_COLUMNS = [col for col in df.columns if "target" not in col]
 TARGET_COLUMNS  = [col for col in df.columns if "target" in col]
 
+print(f"Features: {len(FEATURE_COLUMNS)}, Targets: {len(TARGET_COLUMNS)}")
 
 # -------------------------------
-# 4) Normalize TRAIN using rolling z-score
+# 3) Split data by timestamp FIRST (STRICT temporal ordering)
 # -------------------------------
-train_df = train_df.copy()
+# CRITICAL: Split BEFORE normalization to prevent leakage
+total_len = len(df)
+train_end = int(total_len * TRAIN_RATIO)
+val_end   = int(total_len * (TRAIN_RATIO + VAL_RATIO))
 
-for col in FEATURE_COLUMNS:
-    train_df[col] = rolling_zscore(train_df[col], WINDOW)
+# Split the data
+train_df = df.iloc[:train_end].copy()
+val_df   = df.iloc[train_end:val_end].copy()
+test_df  = df.iloc[val_end:].copy()
 
-train_df = train_df.replace([np.inf, -np.inf], np.nan)
-train_df = train_df.dropna(subset=FEATURE_COLUMNS)
+print(f"\nSplit sizes (before normalization) - Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
+print(f"Date ranges:")
+print(f"  Train: {train_df.index.min()} to {train_df.index.max()}")
+print(f"  Val:   {val_df.index.min()} to {val_df.index.max()}")
+print(f"  Test:  {test_df.index.min()} to {test_df.index.max()}")
+
+# No normalization - log returns are already stationary
+# Model will use layer normalization instead
+
+# Clean up inf/nan values in each split
+train_df.replace([np.inf, -np.inf], np.nan, inplace=True)
+val_df.replace([np.inf, -np.inf], np.nan, inplace=True)
+test_df.replace([np.inf, -np.inf], np.nan, inplace=True)
+
+# Drop rows with NaN
+train_df.dropna(subset=FEATURE_COLUMNS, inplace=True)
+val_df.dropna(subset=FEATURE_COLUMNS, inplace=True)
+test_df.dropna(subset=FEATURE_COLUMNS, inplace=True)
+
+print(f"\nFinal split sizes - Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
+print(f"Final date ranges:")
+print(f"  Train: {train_df.index.min()} to {train_df.index.max()}")
+print(f"  Val:   {val_df.index.min()} to {val_df.index.max()}")
+print(f"  Test:  {test_df.index.min()} to {test_df.index.max()}")
 
 # -------------------------------
-# 5) Compute FINAL train mean/std
-# -------------------------------
-train_stats = {
-    col: {
-        "mean": train_df[col].mean(),
-        "std":  train_df[col].std()
-    } 
-    for col in FEATURE_COLUMNS
-}
-
-# -------------------------------
-# 6) Normalize VAL + TEST using TRAIN stats
-# -------------------------------
-def normalize_with_train_stats(split_df, train_stats):
-    df2 = split_df.copy()
-    for col in FEATURE_COLUMNS:
-        df2[col] = (df2[col] - train_stats[col]["mean"]) / train_stats[col]["std"]
-    df2 = df2.replace([np.inf, -np.inf], np.nan)
-    df2 = df2.dropna(subset=FEATURE_COLUMNS)
-    return df2
-
-val_df  = normalize_with_train_stats(val_df, train_stats)
-test_df = normalize_with_train_stats(test_df, train_stats)
-
-# -------------------------------
-# 7) Save splits
+# 5) Save splits
 # -------------------------------
 os.makedirs(SPLIT_DATA_DIR, exist_ok=True)
 
@@ -100,6 +87,13 @@ train_df.to_csv(os.path.join(SPLIT_DATA_DIR, TRAIN_FILE))
 val_df.to_csv(os.path.join(SPLIT_DATA_DIR, VAL_FILE))
 test_df.to_csv(os.path.join(SPLIT_DATA_DIR, TEST_FILE))
 
-print("Train:", len(train_df))
-print("Val:",   len(val_df))
-print("Test:",  len(test_df))
+print(f"\n{'='*60}")
+print(f"SPLITS SAVED SUCCESSFULLY - NO NORMALIZATION")
+print(f"{'='*60}")
+print(f"Location: {SPLIT_DATA_DIR}")
+print(f"Final sizes - Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
+print(f"Total features: {len(FEATURE_COLUMNS)}")
+print(f"Total targets: {len(TARGET_COLUMNS)}")
+print(f"\nNote: Features are NOT normalized (log returns are stationary)")
+print(f"      Use layer normalization in your neural network instead")
+print(f"{'='*60}")

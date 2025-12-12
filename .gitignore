@@ -1,3 +1,5 @@
+experiments/
+__pycache__/
 *env
 config.yml
 *env*
@@ -6,3 +8,5 @@ keys.yaml
 split_data
 post_split_data
 models
+runs
+archive
