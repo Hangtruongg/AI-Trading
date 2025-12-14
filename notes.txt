@@ -123,3 +123,6 @@ Test (last 150 rows): simulate real future predictions, evaluate performance
 
 3.Version: scrolling window, no bear/bull market, normalized before splitting with z-score scalling, weird action (epoch 7=0.002 -> epoch 8 = 12.235), data not normalized probably ([-61,41])
 - change split data without consider bear and bull market (because of overfitting reason)
+
+------------------------------------------------
+- consider classification target 

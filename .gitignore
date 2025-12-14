@@ -10,3 +10,4 @@ post_split_data
 models
 runs
 archive
+backtest.parquet.meta.json
