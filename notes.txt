@@ -130,6 +130,7 @@ Test (last 150 rows): simulate real future predictions, evaluate performance
 -----------------------------------------------
 Deployment-test (branch) 
 <Latest update on 16-12-2025>
+- Run 'main.py' under 05_post_split again (to create feature_columns)
 - Run the pre-loop once before running the main loop (to create buffer)
 - Make sure to buy USDT on alpaca account before running loop (as standard we only have 100,000 USD not USDT)
     + Need to buy at least > 5100USDT to run the loop once
