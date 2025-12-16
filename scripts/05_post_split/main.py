@@ -1,6 +1,7 @@
 import pandas as pd
 import os
 import numpy as np
+import torch
 
 #config
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +29,11 @@ test_df = pd.read_parquet(TEST_FILE)
 IGNORE_COLS = ["SMA200", "regime", "regime_block"]
 FEATURE_COLUMNS = [col for col in train_df.columns if "target" not in col and col not in IGNORE_COLS]
 TARGET_COLUMNS  = [col for col in train_df.columns if "target" in col and col not in IGNORE_COLS]
+
+# save features columns
+FEATURE_COLUMNS_FILE = os.path.join(POST_SPLIT_DIR, "feature_columns.pt")
+torch.save(FEATURE_COLUMNS, FEATURE_COLUMNS_FILE)
+print(f"[INFO] Saved feature columns ({len(FEATURE_COLUMNS)}) to {FEATURE_COLUMNS_FILE}")
 
 # Drop missing values
 train_df = train_df.dropna(subset=FEATURE_COLUMNS)

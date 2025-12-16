@@ -75,6 +75,7 @@ def compute_features(df, pair, timeframe):
     """
     features = pd.DataFrame(index=df.index)
 
+
     # -----------------------------
     # 1. Log returns for OHLC prices
     # -----------------------------
