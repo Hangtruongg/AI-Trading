@@ -134,9 +134,11 @@ Deployment-test (branch)
 - Run the pre-loop once before running the main loop (to create buffer)
 - Make sure to buy USDT on alpaca account before running loop (as standard we only have 100,000 USD not USDT)
     + Need to buy at least > 5100USDT to run the loop once
-- The buy and sell condition in the main loop (the comment one) will help to fetch the data asynchronous when running the loop
-    + so before the next order , model use the updated the data 
-    + I put this version in the comment so I can test to stop the full loop (testing reason) before
-    + So if we sure there is no problem with the code anymore then we can apply that 
-    --> this version still need to test cause I made it before the last update 
+- The commented version (buy and sell condition in the main loop)
+    + The trade is executed in a separate thread.
+    + Effect on the loop: The main loop does not wait for the order to complete. While the trade is being sent to Alpaca, the loop continues:
+        Updating buffers with new market data
+        Generating features
+        Running predictions again
+    --> can be considered so if the trading failed then the data still continue fetching without trading decision 
 - For longer loop: we need to buy more USDT (maybe we should buy at least 50,000USDT so we can test for longer)
