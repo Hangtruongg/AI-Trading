@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 import numpy as np
+import json
 
 # config
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +86,34 @@ train_df.to_parquet(os.path.join(SPLIT_DATA_DIR, TRAIN_FILE))
 val_df.to_parquet(os.path.join(SPLIT_DATA_DIR, VAL_FILE))
 test_df.to_parquet(os.path.join(SPLIT_DATA_DIR, TEST_FILE))
 
+# Save split metadata (date ranges) for backtesting
+split_metadata = {
+    "train": {
+        "start": str(train_df.index.min()),
+        "end": str(train_df.index.max()),
+        "rows": len(train_df)
+    },
+    "val": {
+        "start": str(val_df.index.min()),
+        "end": str(val_df.index.max()),
+        "rows": len(val_df)
+    },
+    "test": {
+        "start": str(test_df.index.min()),
+        "end": str(test_df.index.max()),
+        "rows": len(test_df)
+    },
+    "split_ratios": {
+        "train": TRAIN_RATIO,
+        "val": VAL_RATIO,
+        "test": TEST_RATIO
+    }
+}
+
+metadata_file = os.path.join(SPLIT_DATA_DIR, "split_metadata.json")
+with open(metadata_file, 'w') as f:
+    json.dump(split_metadata, f, indent=2)
+
 print(f"\n{'='*60}")
 print(f"SPLITS SAVED SUCCESSFULLY - NO NORMALIZATION")
 print(f"{'='*60}")
@@ -92,6 +121,7 @@ print(f"Location: {SPLIT_DATA_DIR}")
 print(f"Final sizes - Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
 print(f"Total features: {len(FEATURE_COLUMNS)}")
 print(f"Total targets: {len(TARGET_COLUMNS)}")
+print(f"\nSplit metadata saved to: {metadata_file}")
 print(f"\nNote: Features are NOT normalized (log returns are stationary)")
 print(f"      Use layer normalization in your neural network instead")
 print(f"{'='*60}")

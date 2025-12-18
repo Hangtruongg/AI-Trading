@@ -1,375 +1,444 @@
 """
 crypto_backtester.py
 
-A self-contained BacktestEngine class for row-by-row (walk-forward) backtesting of
-feed-forward models (MLP) trained to predict multi-horizon log-returns.
-
-Features:
-- Chronological walk-forward inference (no lookahead)
-- Per-target metrics (MAE, RMSE)
-- Trading-signal simulation (long/short by sign)
-- Plotting utilities
-- Save/load results
+Simplified backtesting system using TradingAgent and SimulationEnv.
+All visualization through TensorBoard only.
 
 Usage:
     from crypto_backtester import CryptoBacktester
-    tester = CryptoBacktester(model, X_test, y_test, target_names=target_names, device=device)
-    tester.run_backtest()
-    tester.print_summary()
-    tester.plot_target(0)
-    tester.save_results("backtest_results.parquet")
-
+    
+    backtester = CryptoBacktester(
+        agent=agent,
+        env=env,
+        tensorboard_dir="runs/backtest"
+    )
+    
+    results = backtester.run()
+    backtester.print_summary()
 """
 
 import os
 import json
-from typing import List, Optional, Dict, Any
-import sys
-import torch.nn as nn
-
 import numpy as np
 import pandas as pd
-import torch
-import matplotlib.pyplot as plt
+from torch.utils.tensorboard import SummaryWriter
+from typing import Dict, Any, Optional
 
-class CryptoMLP(nn.Module):
-    def __init__(self, input_dim, output_dim):
-        super().__init__()
-        # Deeper network with layer norm, batch norm and dropout for multi-task learning
-        self.input_norm = nn.LayerNorm(input_dim)
-        
-        self.net = nn.Sequential(
-            nn.Linear(input_dim, 512),
-            nn.LayerNorm(512),
-            nn.ReLU(),
-            nn.Dropout(0.3),
-            
-            nn.Linear(512, 256),
-            nn.LayerNorm(256),
-            nn.ReLU(),
-            nn.Dropout(0.2),
-            
-            nn.Linear(256, 128),
-            nn.LayerNorm(128),
-            nn.ReLU(),
-            nn.Dropout(0.1),
-            
-            nn.Linear(128, output_dim)
-        )
-
-    def forward(self, x):
-        # Normalize input features
-        x = self.input_norm(x)
-        return self.net(x)
-    
-#config
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "../../data")
-LARGE_DATA_DIR = os.path.join(BASE_DIR, "../../data/large_data")
-SPLIT_DATA_DIR = os.path.join(BASE_DIR, "../../data/split_data")
-IMAGE_DIR = os.path.join(BASE_DIR, "../../images/03_features_plotting")
-IMAGE_DIR_ORG = os.path.join(BASE_DIR, "../../images")
-os.makedirs(IMAGE_DIR, exist_ok=True)
-os.makedirs(IMAGE_DIR_ORG, exist_ok=True)
-DATASET_FILE = os.path.join(LARGE_DATA_DIR, "03_crypto_ml_dataset.csv")
-POST_SPLIT_DIR = os.path.join(BASE_DIR, "../../data/post_split_data")
-os.makedirs(POST_SPLIT_DIR, exist_ok=True)
-MODEL_DIR = os.path.join(BASE_DIR, "../../models")
-os.makedirs(MODEL_DIR, exist_ok=True)
-MODEL_PATH = os.path.join(MODEL_DIR, "07_01_feed_forward.pt")
-CHECKPOINT_PATH = os.path.join(MODEL_DIR, "07_01_feed_forward_checkpoint.pt")
-TENSORBOARD_DIR = os.path.join(BASE_DIR, "../../runs/feed_forward")
-
-TRAIN_FILE = os.path.join(SPLIT_DATA_DIR, "train.csv")
-VAL_FILE   = os.path.join(SPLIT_DATA_DIR, "val.csv")
-TEST_FILE  = os.path.join(SPLIT_DATA_DIR, "test.csv")
-
-
-
-X_test_path  = os.path.join(POST_SPLIT_DIR, "X_test.parquet")
-y_test_path  = os.path.join(POST_SPLIT_DIR, "y_test.parquet")
+from trading_agent import TradingAgent
+from simulation_env import TradingSimulationEnv
 
 
 class CryptoBacktester:
+    """
+    Backtesting engine that runs TradingAgent in SimulationEnv.
+    
+    Logs all metrics to TensorBoard for visualization.
+    """
+    
     def __init__(
         self,
-        model: torch.nn.Module,
-        X: np.ndarray,
-        y: np.ndarray,
-        target_names: List[str],
-        device: str = "cpu",
-        index: Optional[pd.DatetimeIndex] = None,
+        agent: TradingAgent,
+        env: TradingSimulationEnv,
+        tensorboard_dir: str = None,
+        log_every: int = 100,
     ):
-        """Initialize the backtester.
-
-        Args:
-            model: Trained PyTorch model (already moved to device or will be moved internally).
-            X: Feature matrix (N x D) as numpy array in chronological order.
-            y: Target matrix (N x M) as numpy array aligned to X.
-            target_names: List of names for each target column (length M).
-            device: 'cpu' or 'cuda'.
-            index: Optional DatetimeIndex for the rows (helpful for plotting / saving).
         """
-        assert len(target_names) == y.shape[1], "target_names length must match y shape[1]"
-
-        self.model = model.to(device)
-        self.device = device
-        self.X = X
-        self.y = y
-        self.target_names = target_names
-        self.index = index if index is not None else pd.RangeIndex(start=0, stop=len(X))
-
-        # placeholders for results
-        self.preds: Optional[np.ndarray] = None
-        self.targets: Optional[np.ndarray] = None
-        self.metrics: Optional[Dict[str, Any]] = None
-        self.per_target_metrics: Optional[Dict[str, Dict[str, float]]] = None
-        self.trading_stats: Optional[Dict[str, Dict[str, float]]] = None
-
-    def run_backtest(self, batch_size: int = 1, verbose: bool = False) -> Dict[str, Any]:
-        """Run chronological, row-by-row (or small-batch) inference to simulate deployment.
-
+        Initialize backtester.
+        
         Args:
-            batch_size: process multiple rows at once to speed up, but keep chronological ordering.
-            verbose: print progress every 10k rows.
-
+            agent: TradingAgent instance
+            env: TradingSimulationEnv instance
+            tensorboard_dir: Directory for TensorBoard logs
+            log_every: Log metrics every N steps
+        """
+        self.agent = agent
+        self.env = env
+        self.log_every = log_every
+        
+        # TensorBoard writer
+        if tensorboard_dir is None:
+            tensorboard_dir = "../../runs/backtest"
+        self.writer = SummaryWriter(tensorboard_dir)
+        
+        # Results
+        self.results: Optional[Dict[str, Any]] = None
+        
+    def run(self, verbose: bool = True) -> Dict[str, Any]:
+        """
+        Run backtest simulation.
+        
+        Args:
+            verbose: Print progress updates
+            
         Returns:
-            Dictionary containing preds, targets, mae, rmse.
+            Dictionary with comprehensive results
         """
-        self.model.eval()
-
-        N = len(self.X)
-        preds = []
-        targets = []
-
-        with torch.no_grad():
-            i = 0
-            while i < N:
-                j = min(i + batch_size, N)
-                x_batch = torch.tensor(self.X[i:j], dtype=torch.float32).to(self.device)
-                out = self.model(x_batch).cpu().numpy()
-
-                preds.append(out)
-                targets.append(self.y[i:j])
-
-                i = j
-                if verbose and (i % 10000 == 0):
-                    print(f"Processed {i}/{N}")
-
-        self.preds = np.vstack(preds)
-        self.targets = np.vstack(targets)
-
-        # global metrics
-        mae = float(np.mean(np.abs(self.preds - self.targets)))
-        rmse = float(np.sqrt(np.mean((self.preds - self.targets) ** 2)))
-
-        self.metrics = {"mae": mae, "rmse": rmse}
-
-        # compute per-target metrics and trading stats
-        self.per_target_metrics = self._compute_per_target_metrics()
-        self.trading_stats = self._compute_trading_stats()
-
-        return {
-            "preds": self.preds,
-            "targets": self.targets,
-            "mae": mae,
-            "rmse": rmse,
+        # Reset environment and agent
+        obs = self.env.reset()
+        self.agent.reset()
+        
+        step_count = 0
+        predictions = []
+        actions_taken = []
+        
+        # For rolling Sharpe and Information Ratio calculations
+        equity_returns = []
+        btc_returns = []
+        last_equity = self.env.starting_balance
+        last_btc_price = None
+        
+        if verbose:
+            print(f"Starting backtest with {len(self.env.data)} timesteps...")
+            print(f"Starting balance: ${self.env.starting_balance:,.2f}")
+        
+        # Run simulation loop
+        while not self.env.done:
+            # Agent needs to build buffer first
+            if obs is not None:
+                self.agent.add_data(obs)
+            
+            # Decide action
+            action_info = self.agent.decide_action()
+            
+            if action_info['ready']:
+                predictions.append(action_info['prediction'])
+                actions_taken.append(action_info['action'])
+                
+                # Execute in environment
+                action = {'target_position': action_info['target_position']}
+                obs, done, info = self.env.step(action)
+                
+                # Update agent's position
+                self.agent.update_position(info['position'])
+                
+                # Calculate returns for Sharpe and Information Ratio
+                # Only calculate when equity/price actually changes (not on every step)
+                current_equity = info['equity']
+                current_price = info['price']
+                
+                if last_equity > 0 and current_equity != last_equity:
+                    equity_return = (current_equity - last_equity) / last_equity
+                    equity_returns.append(equity_return)
+                    last_equity = current_equity
+                
+                if last_btc_price is not None and last_btc_price > 0 and current_price > 0 and current_price != last_btc_price:
+                    btc_return = (current_price - last_btc_price) / last_btc_price
+                    btc_returns.append(btc_return)
+                
+                if current_price > 0:
+                    last_btc_price = current_price
+                
+                # Log to TensorBoard
+                if step_count % self.log_every == 0:
+                    self.writer.add_scalar('Simulation/Equity', info['equity'], step_count)
+                    self.writer.add_scalar('Simulation/Position', info['position'], step_count)
+                    self.writer.add_scalar('Simulation/Prediction', action_info['prediction'], step_count)
+                    self.writer.add_scalar('Simulation/EquityChange', info['equity_change'], step_count)
+                    self.writer.add_scalar('Simulation/TotalFees', info['total_fees'], step_count)
+                    self.writer.add_scalar('Simulation/NumTrades', info['total_trades'], step_count)
+                    
+                    if info['price'] > 0:
+                        self.writer.add_scalar('Simulation/Price', info['price'], step_count)
+                    
+                    # Log P&L if in position
+                    if 'pnl_pct' in action_info:
+                        self.writer.add_scalar('Simulation/PnL_Pct', action_info['pnl_pct'], step_count)
+                    
+                    # Calculate and log rolling Sharpe Ratio
+                    # Use rolling window of last 5000 periods (~3.6 days at 15min intervals)
+                    window_size = min(5000, len(equity_returns))
+                    if len(equity_returns) >= 100:  # Need minimum data
+                        window_returns = equity_returns[-window_size:]
+                        if len(window_returns) > 1:
+                            mean_return = np.mean(window_returns)
+                            std_return = np.std(window_returns, ddof=1)  # Use sample std
+                            if std_return > 1e-8:  # Avoid division by tiny numbers
+                                # Annualize assuming 96 periods per day, 252 trading days
+                                # But since we're using actual returns (not daily), just use sqrt(N returns per year)
+                                # If we have returns every 15min, that's 96*252 = 24,192 per year
+                                # But we only record when equity changes, so scale appropriately
+                                avg_periods_per_year = 252 * 96  # Theoretical max
+                                rolling_sharpe = (mean_return / std_return) * np.sqrt(avg_periods_per_year)
+                                # Clip to reasonable range
+                                rolling_sharpe = np.clip(rolling_sharpe, -20, 20)
+                                self.writer.add_scalar('RollingMetrics/SharpeRatio', rolling_sharpe, step_count)
+                                self.writer.add_scalar('RollingMetrics/MeanReturn', mean_return * 100, step_count)  # in %
+                                self.writer.add_scalar('RollingMetrics/StdReturn', std_return * 100, step_count)  # in %
+                    
+                    # Calculate and log Information Ratio (excess return vs BTC benchmark)
+                    if len(equity_returns) >= 100 and len(btc_returns) >= 100:
+                        # Use same window size for both
+                        window_size_ir = min(5000, len(equity_returns), len(btc_returns))
+                        portfolio_rets = equity_returns[-window_size_ir:]
+                        benchmark_rets = btc_returns[-window_size_ir:]
+                        
+                        # Align the arrays (may have different lengths due to price changes)
+                        min_len = min(len(portfolio_rets), len(benchmark_rets))
+                        portfolio_rets = portfolio_rets[-min_len:]
+                        benchmark_rets = benchmark_rets[-min_len:]
+                        
+                        if len(portfolio_rets) > 1:
+                            excess_returns = [p - b for p, b in zip(portfolio_rets, benchmark_rets)]
+                            mean_excess = np.mean(excess_returns)
+                            tracking_error = np.std(excess_returns, ddof=1)
+                            if tracking_error > 1e-8:
+                                # Annualize
+                                avg_periods_per_year = 252 * 96
+                                information_ratio = (mean_excess / tracking_error) * np.sqrt(avg_periods_per_year)
+                                information_ratio = np.clip(information_ratio, -20, 20)
+                                self.writer.add_scalar('RollingMetrics/InformationRatio', information_ratio, step_count)
+                                self.writer.add_scalar('RollingMetrics/ExcessReturn', mean_excess * 100, step_count)  # in %
+                                self.writer.add_scalar('RollingMetrics/TrackingError', tracking_error * np.sqrt(avg_periods_per_year) * 100, step_count)
+                
+                if verbose and step_count % 1000 == 0:
+                    print(f"Step {step_count} | {self.env.render()}")
+                
+                step_count += 1
+            else:
+                # Buffer not ready, just step environment
+                action = {'target_position': 0.0}
+                obs, done, info = self.env.step(action)
+        
+        # Get final metrics
+        metrics = self.env.get_metrics()
+        
+        # Log final metrics to TensorBoard
+        self.writer.add_scalar('Final/TotalReturn', metrics['total_return_pct'], 0)
+        self.writer.add_scalar('Final/SharpeRatio', metrics['sharpe_ratio'], 0)
+        self.writer.add_scalar('Final/MaxDrawdown', metrics['max_drawdown'], 0)
+        self.writer.add_scalar('Final/WinRate', metrics['win_rate'], 0)
+        self.writer.add_scalar('Final/NumTrades', metrics['num_trades'], 0)
+        self.writer.add_scalar('Final/TotalFees', metrics['total_fees'], 0)
+        
+        # Create equity curve plot in TensorBoard
+        equity_curve = np.array(self.env.equity_history)
+        for i, equity in enumerate(equity_curve):
+            self.writer.add_scalar('EquityCurve/Value', equity, i)
+        
+        # Create position plot in TensorBoard
+        positions = np.array(self.env.position_history)
+        for i, pos in enumerate(positions):
+            self.writer.add_scalar('Position/Value', pos, i)
+        
+        # Compile results
+        self.results = {
+            **metrics,
+            'starting_balance': self.env.starting_balance,
+            'predictions': np.array(predictions),
+            'actions': actions_taken,
+            'equity_curve': equity_curve,
+            'position_history': positions,
+            'trade_history': self.env.trade_history,
+            'steps': step_count,
         }
-
-    def _compute_per_target_metrics(self) -> Dict[str, Dict[str, float]]:
-        out = {}
-        for i, name in enumerate(self.target_names):
-            p = self.preds[:, i]
-            t = self.targets[:, i]
-            mae = float(np.mean(np.abs(p - t)))
-            rmse = float(np.sqrt(np.mean((p - t) ** 2)))
-            out[name] = {"mae": mae, "rmse": rmse}
-        return out
-
-    def _compute_trading_stats(self) -> Dict[str, Dict[str, float]]:
-        """Simple sign-based trading simulation: long if pred>0 else short.
-
-        Returns per-target trading statistics.
-        """
-        stats = {}
-        for i, name in enumerate(self.target_names):
-            pred = self.preds[:, i]
-            true = self.targets[:, i]
-
-            signals = np.where(pred > 0, 1.0, -1.0)
-            pnl = signals * true
-            equity = pnl.cumsum()
-            sharpe = np.mean(pnl) / (np.std(pnl) + 1e-8) * np.sqrt(252 * 24 * 4) #Annualized Sharpe for 15m bars
-
-            total_return = float(pnl.sum())
-            mean_pnl = float(pnl.mean())
-            winrate = float((pnl > 0).mean())
-            max_dd = float((np.maximum.accumulate(equity) - equity).max())
-            peak = float(np.maximum.accumulate(equity).max())
-
-            stats[name] = {
-                "total_return": total_return,
-                "mean_pnl": mean_pnl,
-                "winrate": winrate,
-                "max_drawdown": max_dd,
-                "peak_equity": peak,
-                "equity_curve": equity,
-                "sharpe": float(sharpe)
-            }
-        return stats
-
+        
+        if verbose:
+            print(f"\n{'='*60}")
+            print("Backtest Complete!")
+            print(f"{'='*60}")
+        
+        self.writer.flush()
+        return self.results
+    
     def print_summary(self):
-        if self.metrics is None:
-            print("No results yet. Call run_backtest() first.")
+        """Print comprehensive summary of backtest results."""
+        if self.results is None:
+            print("No results yet. Call run() first.")
             return
-
-        print("=== Backtest Summary ===")
-        print(f"Global MAE: {self.metrics['mae']:.6f}")
-        print(f"Global RMSE: {self.metrics['rmse']:.6f}\n")
-
-        print("--- Per-target metrics ---")
-        for k, v in self.per_target_metrics.items():
-            print(f"{k}: MAE={v['mae']:.6f}, RMSE={v['rmse']:.6f}")
-
-        print("\n--- Trading stats (sign strategy) ---")
-        for k, v in self.trading_stats.items():
-            print(f"{k}: total_return={v['total_return']:.6f}, winrate={v['winrate']:.3f}, max_dd={v['max_drawdown']:.6f}, sharpe={v['sharpe']:.3f}")
-
-    def to_dataframe(self) -> pd.DataFrame:
-        """Return a wide DataFrame with preds, targets and index if available."""
-        if self.preds is None or self.targets is None:
-            raise RuntimeError("No backtest results. Run run_backtest() first.")
-
-        df = pd.DataFrame(index=self.index[: len(self.preds) ])
-
-        # preds
-        for i, name in enumerate(self.target_names):
-            df[f"pred_{name}"] = self.preds[:, i]
-            df[f"target_{name}"] = self.targets[:, i]
-
-        return df
-
-    def plot_target(self, idx: int = 0, figsize=(14, 4)):
-        """Plot predictions vs targets for a single target index."""
-        if self.preds is None:
-            raise RuntimeError("No results to plot. Run run_backtest() first.")
-
-        if idx < 0 or idx >= len(self.target_names):
-            raise IndexError("target index out of range")
-
-        name = self.target_names[idx]
-        series = self.to_dataframe()
-
-        plt.figure(figsize=figsize)
-        plt.plot(series[f"target_{name}"].values, label="target")
-        plt.plot(series[f"pred_{name}"].values, label="pred")
-        plt.title(f"Backtest: {name}")
-        plt.legend()
-        plt.tight_layout()
-        plt.show()
-
-        plt.figure(figsize=figsize)
-        plt.plot(self.trading_stats[name]['equity_curve'], label="Equity Curve")
-        plt.title(f"Equity Curve: {name} | Sharpe: {self.trading_stats[name]['sharpe']:.3f}")
-        plt.xlabel("Time Steps")
-        plt.ylabel("Cumulative PnL")
-        plt.legend()
-        plt.tight_layout()
-        plt.show()
-
+        
+        r = self.results
+        
+        print("\n" + "="*60)
+        print("TRADING SIMULATION RESULTS")
+        print("="*60)
+        print(f"Starting Balance:    ${r['starting_balance']:,.2f}")
+        print(f"Final Equity:        ${r['final_equity']:,.2f}")
+        print(f"Total Return:        {r['total_return_pct']:+.2f}%")
+        print(f"Sharpe Ratio:        {r['sharpe_ratio']:.3f}")
+        print(f"Max Drawdown:        {r['max_drawdown']*100:.2f}%")
+        print(f"Win Rate:            {r['win_rate']*100:.2f}%")
+        print(f"\nTrading Activity:")
+        print(f"  Total Steps:       {r['steps']}")
+        print(f"  Total Trades:      {r['num_trades']}")
+        print(f"  Total Fees:        ${r['total_fees']:,.2f} ({r['fees_pct']:.2f}% of capital)")
+        print(f"  Avg Fee/Trade:     ${r['avg_fee_per_trade']:.2f}")
+        
+        # Profitability assessment
+        print(f"\n{'='*60}")
+        if r['total_return_pct'] > 0:
+            print("✓ Strategy is PROFITABLE after fees")
+        else:
+            print("✗ Strategy is UNPROFITABLE - consider adjusting parameters")
+        print(f"{'='*60}\n")
+    
     def save_results(self, path: str):
-        """Save preds, targets, per-target metrics and trading stats to disk.
-
-        - preds/targets saved as parquet
-        - metrics saved as json
         """
-        if self.preds is None:
-            raise RuntimeError("No results to save. Run run_backtest() first.")
-
-        df = self.to_dataframe()
+        Save results to disk.
+        
+        Args:
+            path: Path to save results (parquet file)
+        """
+        if self.results is None:
+            raise RuntimeError("No results to save. Run backtest first.")
+        
         out_dir = os.path.dirname(path)
         if out_dir and not os.path.exists(out_dir):
             os.makedirs(out_dir, exist_ok=True)
-
-        # store dataframe
+        
+        r = self.results
+        
+        # Create DataFrame
+        df = pd.DataFrame({
+            'equity': r['equity_curve'],
+            'position': r['position_history'],
+        })
+        
+        # Add predictions if available
+        if len(r['predictions']) > 0:
+            # Align predictions with equity curve
+            pred_series = pd.Series(r['predictions'])
+            df['prediction'] = pred_series.reindex(df.index, fill_value=np.nan)
+        
         df.to_parquet(path)
-
-        # store metrics + stats
+        
+        # Save metadata
         meta = {
-            "global_metrics": self.metrics,
-            "per_target_metrics": self.per_target_metrics,
-            "trading_stats": {},
-            "target_names": self.target_names,
+            'starting_balance': float(r['starting_balance']),
+            'final_equity': float(r['final_equity']),
+            'total_return_pct': float(r['total_return_pct']),
+            'sharpe_ratio': float(r['sharpe_ratio']),
+            'max_drawdown': float(r['max_drawdown']),
+            'win_rate': float(r['win_rate']),
+            'num_trades': int(r['num_trades']),
+            'total_fees': float(r['total_fees']),
+            'fees_pct': float(r['fees_pct']),
+            'avg_fee_per_trade': float(r['avg_fee_per_trade']),
+            'steps': int(r['steps']),
         }
-        for k, v in self.trading_stats.items():
-            # convert equity_curve to list
-            stats_copy = {key: (v[key].tolist() if isinstance(v[key], np.ndarray) else v[key]) for key in v}
-            meta["trading_stats"][k] = stats_copy
+        
         meta_path = path + ".meta.json"
         with open(meta_path, "w") as f:
             json.dump(meta, f, indent=2)
-
+        
+        # Save trade log
+        if r['trade_history']:
+            trade_log_path = path.replace('.parquet', '_trades.json')
+            with open(trade_log_path, 'w') as f:
+                json.dump(r['trade_history'], f, indent=2)
+            print(f"Saved trade log to {trade_log_path}")
+        
         print(f"Saved results to {path} and {meta_path}")
+    
+    def close(self):
+        """Close TensorBoard writer."""
+        self.writer.close()
 
-import importlib.util
 
-# ----------------------
-# Example short CLI usage
-# ----------------------
 if __name__ == "__main__":
-    # Minimal example showing how to run the backtester from a trained model
-    try:
-        # 1. Define the full path to the 'train.py' file
-        train_module_path = 'c:/Users/VivoBook/OneDrive/Documents/GitHub/10-trading-Hangtruongg/scripts/07_model_training/train.py' # Use your full, calculated path
-
-        # 2. Create the module spec and loader
-        spec = importlib.util.spec_from_file_location("train_module", train_module_path)
-        train = importlib.util.module_from_spec(spec)
-
-        # 3. Execute the module code
-        spec.loader.exec_module(train)
-
-        # 4. Access the function
-        load_model_checkpoint = train.load_model_checkpoint
-    except Exception:
-        load_model_checkpoint = None
-
-    # --- Replace these with your actual objects ---
+    """
+    Example usage of the backtesting system.
+    """
+    import torch
+    from trading_agent import CryptoMLP, TradingAgent
+    from feat_generator import compute_features_from_buffer
+    
+    # Paths
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    MODEL_PATH = os.path.join(BASE_DIR, "../../models/07_01_feed_forward.pt")
+    POST_SPLIT_DIR = os.path.join(BASE_DIR, "../../data/post_split_data")
+    X_test_path = os.path.join(POST_SPLIT_DIR, "X_test.parquet")
+    y_test_path = os.path.join(POST_SPLIT_DIR, "y_test.parquet")
+    
     DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-
-    if X_test_path and y_test_path and os.path.exists(X_test_path) and os.path.exists(y_test_path):
-        X_test = pd.read_parquet(X_test_path).to_numpy(dtype=np.float32)
-        y_test = pd.read_parquet(y_test_path).to_numpy(dtype=np.float32)
-    else:
-        print("No X/Y paths provided. Exiting demo.")
-        raise SystemExit(0)
-
-    # load model if loader available
-    if load_model_checkpoint is not None and os.path.exists(MODEL_PATH):
-        # you must create the model architecture before calling load_model_checkpoint
-        # Example: model = CryptoMLP(input_dim=X_test.shape[1], output_dim=y_test.shape[1])
-        checkpoint = torch.load(MODEL_PATH, map_location=DEVICE)
-        print(checkpoint.keys())
-
-        model = CryptoMLP(
-            input_dim=X_test.shape[1],
-            output_dim=y_test.shape[1],
-            **checkpoint.get("model_config", {})
-        )
-        model.load_state_dict(checkpoint["model_state_dict"])
-        model.to(DEVICE)
-        model.eval()
-    else:
-        print("Model loader not found or model path missing. Exiting demo.")
-        raise SystemExit(0)
-
-    # target names must be provided in the correct order
-    target_names = [f"T{i}" for i in range(y_test.shape[1])]
-
-    backtester = CryptoBacktester(model=model, X=X_test, y=y_test, target_names=target_names, device=DEVICE)
-    backtester.run_backtest(batch_size=256, verbose=True)
+    print(f"Using device: {DEVICE}")
+    
+    # Load model
+    if not os.path.exists(MODEL_PATH):
+        print(f"Model not found at {MODEL_PATH}")
+        print("Please train a model first.")
+        exit(1)
+    
+    # Load test data
+    if not os.path.exists(X_test_path) or not os.path.exists(y_test_path):
+        print("Test data not found. Please run data preparation first.")
+        exit(1)
+    
+    X_test = pd.read_parquet(X_test_path).to_numpy(dtype=np.float32)
+    y_test = pd.read_parquet(y_test_path).to_numpy(dtype=np.float32)
+    
+    print(f"Loaded test data: X={X_test.shape}, y={y_test.shape}")
+    
+    # Load model
+    checkpoint = torch.load(MODEL_PATH, map_location=DEVICE)
+    model = CryptoMLP(
+        input_dim=X_test.shape[1],
+        output_dim=y_test.shape[1],
+    )
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.to(DEVICE)
+    model.eval()
+    
+    print(f"Loaded model from {MODEL_PATH}")
+    
+    # Create synthetic market data for demonstration
+    n = len(X_test)
+    market_data = pd.DataFrame({
+        'open': np.random.randn(n).cumsum() + 50000,
+        'high': np.random.randn(n).cumsum() + 50100,
+        'low': np.random.randn(n).cumsum() + 49900,
+        'close': np.random.randn(n).cumsum() + 50000,
+        'volume': np.random.rand(n) * 1000,
+        'vwap': np.random.randn(n).cumsum() + 50000,
+        'trade_count': np.random.randint(100, 1000, n)
+    })
+    
+    # Feature calculator (using precomputed features for demo)
+    def feature_calculator(buffer_df):
+        idx = len(buffer_df) - 1
+        if idx < len(X_test):
+            return X_test[idx]
+        return X_test[-1]
+    
+    # Create trading agent
+    agent = TradingAgent(
+        model=model,
+        feature_calculator=feature_calculator,
+        buffer_size=100,
+        prediction_threshold=0.0,
+        target_idx=0,
+        device=DEVICE
+    )
+    
+    # Create simulation environment
+    env = TradingSimulationEnv(
+        data=market_data,
+        starting_balance=10000.0,
+        use_taker_fee=True,
+        price_col='close'
+    )
+    
+    # Create backtester
+    backtester = CryptoBacktester(
+        agent=agent,
+        env=env,
+        tensorboard_dir=os.path.join(BASE_DIR, "../../runs/backtest"),
+        log_every=100
+    )
+    
+    # Run backtest
+    print("\n" + "="*60)
+    print("STARTING BACKTEST")
+    print("="*60)
+    
+    results = backtester.run(verbose=True)
     backtester.print_summary()
-    backtester.save_results("./backtest_results/backtest.parquet")
-
-    # Plot first target
-    backtester.plot_target(idx=0)
+    
+    # Save results
+    results_dir = os.path.join(BASE_DIR, "../../results/backtest")
+    os.makedirs(results_dir, exist_ok=True)
+    backtester.save_results(os.path.join(results_dir, "backtest_results.parquet"))
+    
+    backtester.close()
+    
+    print(f"\n✓ View results in TensorBoard:")
+    print(f"  tensorboard --logdir={os.path.join(BASE_DIR, '../../runs')}")
