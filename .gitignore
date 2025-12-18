@@ -2,7 +2,7 @@ experiments/
 __pycache__/
 *env
 config.yml
-*env*
+.venv/
 large_data
 keys.yaml
 split_data
