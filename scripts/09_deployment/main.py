@@ -256,23 +256,23 @@ def bootstrap_buffers(symbols, tf_map, lookback):
         tf_delta = TF_DELTAS[tf_str]
 
         for sym in symbols:
-            end = min(TRAIN_END, now)
-            start = end - lb * tf_delta
+            # end = min(TRAIN_END, now)
+            # start = end - lb * tf_delta
 
-            if start >= end:
-                print(f"[SKIP] {sym}/{tf_str}: start >= end")
-                continue
+            # if start >= end:
+            #     print(f"[SKIP] {sym}/{tf_str}: start >= end")
+            #     continue
 
-            print(
-                f"[BOOTSTRAP] {sym}/{tf_str} | "
-                f"start={start} end={end} bars≈{lb}"
-            )
+            # print(
+            #     f"[BOOTSTRAP] {sym}/{tf_str} | "
+            #     f"start={start} end={end} bars≈{lb}"
+            # )
 
             req = CryptoBarsRequest(
                 symbol_or_symbols=[sym],
                 timeframe=tf_obj,
-                start=start,
-                end=end,
+                start=TRAIN_END,
+                end=now,
             )
 
             df = client.get_crypto_bars(req).df
