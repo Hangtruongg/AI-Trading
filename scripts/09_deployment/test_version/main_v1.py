@@ -240,6 +240,7 @@ EASTERN = pytz.timezone("US/Eastern")
                 
 #     return out
 
+# version 1: fetching data
 def bootstrap_buffers(symbols, tf_map, lookback):
     buffers = {}
     now = datetime.now(timezone.utc)
@@ -314,32 +315,6 @@ def alpaca_headers() -> Dict[str, str]:
         "Accept": "application/json"
     }
 
-def build_calendar_map(start_dt: datetime, end_dt: datetime) -> Dict[datetime.date, Tuple[datetime, datetime]]:
-    # Alpaca calendar v2: /v2/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD
-    url = f"{ALPACA_BASE}/v2/calendar"
-    params_q = {
-        "start": start_dt.strftime("%Y-%m-%d"),
-        "end": end_dt.strftime("%Y-%m-%d"),
-    }
-    r = requests.get(url, headers=alpaca_headers(), params=params_q, timeout=30)
-    r.raise_for_status()
-    days = r.json()
-    cal_map: Dict[datetime.date, Tuple[datetime, datetime]] = {}
-    for d in days:
-        # d: {'date': '2025-09-24', 'open': '09:30', 'close': '16:00', ...}
-        date_str = d.get("date")
-        open_str = d.get("open")
-        close_str = d.get("close")
-        if not date_str or not open_str or not close_str:
-            continue
-        y, m, dd = map(int, date_str.split("-"))
-        oh, om = map(int, open_str.split(":"))
-        ch, cm = map(int, close_str.split(":"))
-        open_dt = EASTERN.localize(datetime(y, m, dd, oh, om))
-        close_dt = EASTERN.localize(datetime(y, m, dd, ch, cm))
-        cal_map[open_dt.date()] = (open_dt, close_dt)
-    return cal_map
-
 def is_rth(ts: pd.Timestamp, cal_map: Dict[datetime.date, Tuple[datetime, datetime]]) -> bool:
     if ts.tzinfo is None:
         # Assume UTC if tz-naive
@@ -395,7 +370,8 @@ def get_filled_orders_for_symbol(symbol: str, limit: int = 50) -> List[dict]:
             continue
         out.append(o)
     return out
-    
+
+# version 1: submit order 
 def submit_market_order(symbol: str, side: str, qty: int | float = 1) -> dict | None:
     # Ensure side is a string and lower case
     if not isinstance(side, str):
@@ -430,6 +406,8 @@ def submit_market_order(symbol: str, side: str, qty: int | float = 1) -> dict | 
         raise RuntimeError(f"Order failed ({r.status_code}): {r.text}") from e
     except Exception as e:
         raise RuntimeError(f"Unexpected error placing order: {e}") from e
+
+
 
 def close_positions_older_than_30m():
     """Check open positions and sell those whose most recent BUY fill is >= 30 minutes ago."""
@@ -491,6 +469,7 @@ def close_positions_older_than_30m():
         else:
             print(f"[pos] Keep {symbol}: last BUY fill at {last_buy_fill}")
 
+# version 1 : generate features
 def generate_multi_asset_multi_tf_features(
     bars: dict[tuple[str, str], pd.DataFrame],
     base_timeframe: str = "15m"
@@ -561,6 +540,7 @@ def generate_multi_asset_multi_tf_features(
 
     return X
 
+
 # save buffers to parquet
 # def save_buffer_to_parquet(buffers:dict):
 #     for (symbol, tf), df in buffers.items():
@@ -590,7 +570,7 @@ def load_buffers(path="./buffers"):
 
     return buffers
 
-# Update buffer
+# version 1: update buffer
 def update_buffer(
     buffers,
     symbol,
@@ -632,6 +612,7 @@ def update_buffer(
     buf = pd.concat([buf, df_new]).tail(max_len)
     buffers[(symbol, tf_str)] = buf
 
+            
 def execute_trade(symbol: str, side: str, qty: float):
     try:
         print(f"[TRADE] Executing {side} order for {qty:.6f} units of {symbol}")
@@ -656,7 +637,7 @@ def execute_trade(symbol: str, side: str, qty: float):
 #     buffers = bootstrap_buffers(
 #         symbols=USDT_PAIRS + BTC_PAIRS,
 #         tf_map=TF_MAP,
-#         lookback=LOOKBACK_BARS
+#         lookback=LOOKBACK_BARS["15m"]
 #     )
 
 #     save_buffers(buffers, BUFFER_DIR)
@@ -674,6 +655,7 @@ symbols = USDT_PAIRS + BTC_PAIRS
 feature_columns = torch.load(FEATURE_COLUMNS_FILE)
 print(f"[INFO] Loaded {len(feature_columns)} feature columns for live prediction")
 
+# version 1: main loop
 print("LIVE TRADING STARTED")
 
 while True:
@@ -751,3 +733,4 @@ while True:
         break
 
     time.sleep(SLEEP_SECONDS)
+
