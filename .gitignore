@@ -1,8 +1,14 @@
+experiments/
+__pycache__/
 *env
 config.yml
-*env*
+.venv/
 large_data
 keys.yaml
 split_data
 post_split_data
 models
+runs
+archive
+backtest.parquet.meta.json
+buffers

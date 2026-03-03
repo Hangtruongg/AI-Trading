@@ -1,0 +1,124 @@
+- input_norm.weight
+- input_norm.bias
+- net.0.weight
+- net.0.bias
+- net.1.weight
+- net.1.bias
+- net.4.weight
+- net.4.bias
+- net.5.weight
+- net.5.bias
+- net.8.weight
+- net.8.bias
+- net.9.weight
+- net.9.bias
+- net.12.weight
+- net.12.bias
+Checkpoint input dim: torch.Size([512, 532])
+Checkpoint output dim: torch.Size([8, 128])
+Model input_dim: 532
+Model output_dim: 8
+[INFO] Loaded 532 feature columns for live prediction
+LIVE TRADING STARTED
+[UPDATE] BTC/USDT +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for BTC/USDT is now 5000 rows.
+[DISK] Updated parquet files for BTC/USDT
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[UPDATE] ETH/USDT +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for ETH/USDT is now 5000 rows.
+[DISK] Updated parquet files for ETH/USDT
+[UPDATE] LTC/USDT +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for LTC/USDT is now 5000 rows.
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[DISK] Updated parquet files for LTC/USDT
+[UPDATE] SOL/USDT +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for SOL/USDT is now 5000 rows.
+[DISK] Updated parquet files for SOL/USDT
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[UPDATE] ETH/BTC +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for ETH/BTC is now 5000 rows.
+[DISK] Updated parquet files for ETH/BTC
+[UPDATE] LTC/BTC +1 candle(s) | Last=2026-01-02 17:45:00
+Memory Buffer for LTC/BTC is now 5000 rows.
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[DISK] Updated parquet files for LTC/BTC
+[WARN] No data returned for SOL/BTC.
+Memory Buffer for SOL/BTC is now 0 rows.
+[DISK] Updated parquet files for SOL/BTC
+[INFO] Removing SOL/BTC from this iteration (no data) | --------------------------------------------------
+[INFO] Processing 25 data blocks...
+[INFO] Master timeline set from BTC/USDT 15m (Length: 5000)
+[SKIP] SOL/BTC @ 15m: No data available.
+[SUCCESS] Feature matrix ready. Shape: (5150, 456)
+[ENTRY] Signal: 0.00404. Buying $394.40 of BTC
+[order] BUY $394.4 of BTC/USDT submitted.
+[STATUS] BTC Price: 90520.57 | Pred: 0.00404 | Pos: 0.0
+[UPDATE] BTC/USDT +1 candle(s) | Last=2026-01-02 18:00:00
+Memory Buffer for BTC/USDT is now 5000 rows.
+[DISK] Updated parquet files for BTC/USDT
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[UPDATE] ETH/USDT +1 candle(s) | Last=2026-01-02 18:00:00
+Memory Buffer for ETH/USDT is now 5000 rows.
+[DISK] Updated parquet files for ETH/USDT
+[UPDATE] LTC/USDT +1 candle(s) | Last=2026-01-02 18:00:00
+Memory Buffer for LTC/USDT is now 5000 rows.
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[DISK] Updated parquet files for LTC/USDT
+[UPDATE] SOL/USDT +1 candle(s) | Last=2026-01-02 18:00:00
+Memory Buffer for SOL/USDT is now 5000 rows.
+[DISK] Updated parquet files for SOL/USDT
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[NO NEW CANDLE] ETH/BTC | last=2026-01-02 17:45:00
+Memory Buffer for ETH/BTC is now 5000 rows.
+[DISK] Updated parquet files for ETH/BTC
+[UPDATE] LTC/BTC +1 candle(s) | Last=2026-01-02 18:00:00
+Memory Buffer for LTC/BTC is now 5000 rows.
+[DISK] Updated parquet files for LTC/BTC
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+<ipython-input-1-9727a2d7ccbf>:465: FutureWarning: 'H' is deprecated and will be removed in a future version, please use 'h' instead.
+  buffers[(symbol, tf_str)] = updated_15m.resample(rule).agg({
+[WARN] No data returned for SOL/BTC.
+Memory Buffer for SOL/BTC is now 0 rows.
+[DISK] Updated parquet files for SOL/BTC
+[INFO] Removing SOL/BTC from this iteration (no data) | --------------------------------------------------
+[INFO] Processing 25 data blocks...
+[INFO] Master timeline set from BTC/USDT 15m (Length: 5000)
+[SKIP] SOL/BTC @ 15m: No data available.
+[SUCCESS] Feature matrix ready. Shape: (5151, 456)
+[ENTRY] Signal: 0.00401. Buying $394.40 of BTC
+[order] BUY $394.4 of BTC/USDT submitted.
+[STATUS] BTC Price: 90505.23 | Pred: 0.00401 | Pos: 0.0
